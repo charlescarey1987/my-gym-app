@@ -17,10 +17,13 @@ import {
   distanceByDay,
   formatPace,
   heaviestByDay,
+  onlyBodyweight,
   onlyCardio,
   onlyWeights,
   paceByDay,
+  repsByDay,
   round2,
+  totalReps,
   volumeByDay,
   type DayPoint,
 } from '../stats.ts'
@@ -166,7 +169,20 @@ export function renderProgress(
   const inPace = (points: DayPoint[]): DayPoint[] =>
     points.map((p) => ({ ...p, value: paceToUnit(p.value, units.distance) }))
 
-  if (exercise.type === 'weights') {
+  if (exercise.type === 'bodyweight') {
+    // Body weight exercises are all about total reps: reps x sets, added up per day.
+    const bodyweight = onlyBodyweight(entries)
+    const daily = repsByDay(bodyweight)
+    const bestDay = Math.max(...daily.map((p) => p.value))
+    const allTime = bodyweight.reduce((sum, e) => sum + totalReps(e), 0)
+    stats.append(statTile('Best day', `${bestDay} reps`), statTile('All-time total', `${allTime} reps`))
+    addChart(chartArea, {
+      title: 'Total reps per day (reps x sets)',
+      unit: 'reps',
+      points: daily,
+      colour: profile.colour,
+    })
+  } else if (exercise.type === 'weights') {
     const weights = onlyWeights(entries)
     const bestWeight = Math.max(...weights.map((e) => e.weightKg))
     const bestVolume = Math.max(...volumeByDay(weights).map((p) => p.value))

@@ -1,7 +1,7 @@
 // Pure calculation helpers for the progress charts. They only take data in and
 // give numbers back (no screen or storage code), which makes them easy to test.
 
-import type { CardioEntry, Entry, WeightsEntry } from './types.ts'
+import type { BodyweightEntry, CardioEntry, Entry, WeightsEntry } from './types.ts'
 
 export interface DayPoint {
   date: string // YYYY-MM-DD
@@ -14,6 +14,15 @@ export function onlyCardio(entries: Entry[]): CardioEntry[] {
 
 export function onlyWeights(entries: Entry[]): WeightsEntry[] {
   return entries.filter((e): e is WeightsEntry => e.type === 'weights')
+}
+
+export function onlyBodyweight(entries: Entry[]): BodyweightEntry[] {
+  return entries.filter((e): e is BodyweightEntry => e.type === 'bodyweight')
+}
+
+// The reps completed in one body weight entry: reps x sets (10 reps x 3 sets = 30).
+export function totalReps(entry: BodyweightEntry): number {
+  return entry.reps * entry.sets
 }
 
 // Combine several entries on the same date into one number, oldest date first.
@@ -38,6 +47,11 @@ export function heaviestByDay(entries: WeightsEntry[]): DayPoint[] {
 // Weights: total volume each day = weight x reps x sets, added up.
 export function volumeByDay(entries: WeightsEntry[]): DayPoint[] {
   return byDay(entries, (day) => day.reduce((sum, e) => sum + e.weightKg * e.reps * e.sets, 0))
+}
+
+// Body weight: total reps completed each day (reps x sets, added up).
+export function repsByDay(entries: BodyweightEntry[]): DayPoint[] {
+  return byDay(entries, (day) => day.reduce((sum, e) => sum + totalReps(e), 0))
 }
 
 // Cardio: total distance each day.
@@ -72,7 +86,14 @@ export interface CardioBest {
   fastestDate: string
 }
 
-export type PersonalBest = WeightsBest | CardioBest
+export interface BodyweightBest {
+  type: 'bodyweight'
+  exerciseId: string
+  mostReps: number // most reps completed in a single session (reps x sets)
+  mostRepsDate: string
+}
+
+export type PersonalBest = WeightsBest | CardioBest | BodyweightBest
 
 // The best result for every exercise in the list. When two sessions tie, the
 // date shown is the first time the record was reached.
@@ -94,6 +115,19 @@ export function personalBests(entries: Entry[]): PersonalBest[] {
       } else if (current.type === 'weights' && entry.weightKg > current.heaviestKg) {
         current.heaviestKg = entry.weightKg
         current.heaviestDate = entry.date
+      }
+    } else if (entry.type === 'bodyweight') {
+      const reps = totalReps(entry)
+      if (!current) {
+        bests.set(entry.exerciseId, {
+          type: 'bodyweight',
+          exerciseId: entry.exerciseId,
+          mostReps: reps,
+          mostRepsDate: entry.date,
+        })
+      } else if (current.type === 'bodyweight' && reps > current.mostReps) {
+        current.mostReps = reps
+        current.mostRepsDate = entry.date
       }
     } else {
       const pace = entry.durationMin / entry.distanceKm

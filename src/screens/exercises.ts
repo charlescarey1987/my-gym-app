@@ -3,13 +3,10 @@
 
 import { el } from '../dom.ts'
 import { addExercise, deleteExercise, getExercises, renameExercise } from '../storage.ts'
-import type { Exercise, ExerciseType, Profile } from '../types.ts'
+import { EXERCISE_TYPES, type Exercise, type ExerciseType, type Profile } from '../types.ts'
 import { renderTemplatesSection } from './templates.ts'
 
-const GROUPS: { type: ExerciseType; title: string }[] = [
-  { type: 'cardio', title: 'Cardio' },
-  { type: 'weights', title: 'Weights' },
-]
+const GROUPS = EXERCISE_TYPES
 
 // True if an exercise of this type already has this name (ignoring capitals).
 function nameTaken(name: string, type: ExerciseType, exceptId?: string): boolean {
@@ -99,15 +96,65 @@ function renderRow(exercise: Exercise, refresh: () => void): HTMLLIElement {
 
   const rename = el('button', undefined, 'Rename')
   rename.setAttribute('aria-label', `Rename ${exercise.name}`)
+
+  // Rename turns this row into a small form. Cancel puts the row back as it was.
   rename.addEventListener('click', () => {
-    const newName = prompt('New name:', exercise.name)?.trim()
-    if (!newName || newName === exercise.name) return
-    if (nameTaken(newName, exercise.type, exercise.id)) {
-      alert(`You already have a ${exercise.type} exercise called "${newName}".`)
-      return
+    const original = [...row.childNodes]
+
+    const form = el('form', 'rename-form')
+    form.noValidate = true
+
+    const input = el('input')
+    input.type = 'text'
+    input.maxLength = 40
+    input.value = exercise.name
+    input.setAttribute('aria-label', `New name for ${exercise.name}`)
+
+    const message = el('p', 'error')
+    message.setAttribute('role', 'alert')
+
+    const save = el('button', 'primary', 'Save')
+    save.type = 'submit'
+
+    const cancel = el('button', undefined, 'Cancel')
+    cancel.type = 'button'
+
+    function stopEditing(): void {
+      row.replaceChildren(...original)
+      rename.focus() // keep the keyboard where it was
     }
-    renameExercise(exercise.id, newName)
-    refresh()
+
+    cancel.addEventListener('click', stopEditing)
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') stopEditing()
+    })
+    input.addEventListener('input', () => {
+      message.textContent = '' // clear the error as soon as they start fixing it
+    })
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault()
+      const newName = input.value.trim()
+      if (!newName) {
+        message.textContent = 'Type a name for the exercise.'
+        return
+      }
+      if (newName === exercise.name) {
+        stopEditing() // nothing changed
+        return
+      }
+      if (nameTaken(newName, exercise.type, exercise.id)) {
+        message.textContent = `You already have a ${exercise.type} exercise called "${newName}".`
+        return
+      }
+      renameExercise(exercise.id, newName)
+      refresh()
+    })
+
+    form.append(input, save, cancel, message)
+    row.replaceChildren(form)
+    input.focus()
+    input.select() // the whole name is highlighted, so typing replaces it
   })
 
   const remove = el('button', 'danger', 'Delete')

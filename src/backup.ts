@@ -3,6 +3,7 @@
 // we build clean copies containing only the fields we know about.
 
 import {
+  EXERCISE_TYPES,
   MAX_NOTES_LENGTH,
   MAX_TEMPLATE_NAME_LENGTH,
   type BackupData,
@@ -105,7 +106,7 @@ export function parseBackup(fileText: string): BackupData | string {
     if (!isRecord(raw)) return `${label} is damaged.`
     const id = text(raw.id)
     const name = text(raw.name, 40)
-    const type = raw.type === 'cardio' || raw.type === 'weights' ? raw.type : null
+    const type = EXERCISE_TYPES.find((t) => t.type === raw.type)?.type ?? null
     if (!id || !name || !type || typeof raw.isCustom !== 'boolean') {
       return `${label} has a missing or invalid field.`
     }
@@ -184,6 +185,11 @@ export function parseBackup(fileText: string): BackupData | string {
         durationMin: raw.durationMin,
         difficulty: raw.difficulty,
       })
+    } else if (raw.type === 'bodyweight') {
+      if (!isWhole(raw.reps, 1) || !isWhole(raw.sets, 1)) {
+        return `${label} has invalid body weight numbers.`
+      }
+      entries.push({ ...base, type: 'bodyweight', reps: raw.reps, sets: raw.sets })
     } else {
       if (!isNumber(raw.weightKg, 0, true) || !isWhole(raw.reps, 1) || !isWhole(raw.sets, 1)) {
         return `${label} has invalid weights numbers.`

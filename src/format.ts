@@ -21,5 +21,8 @@ export function describeEntry(entry: Entry, units: Units): string {
   if (entry.type === 'cardio') {
     return `${formatDistance(entry.distanceKm, units.distance)} in ${entry.durationMin} min - difficulty ${entry.difficulty}/10`
   }
+  if (entry.type === 'bodyweight') {
+    return `${entry.reps} reps x ${entry.sets} sets (${entry.reps * entry.sets} total)`
+  }
   return `${formatWeight(entry.weightKg, units.weight)} x ${entry.reps} reps x ${entry.sets} sets`
 }

@@ -15,8 +15,19 @@ export interface Profile {
   distanceUnit?: DistanceUnit // missing means km
 }
 
-// The two kinds of exercise. A "union type": it can only be one of these two words.
-export type ExerciseType = 'cardio' | 'weights'
+// The kinds of exercise. A "union type": it can only be one of these words.
+//   cardio     -> distance, time, difficulty
+//   weights    -> weight, reps, sets
+//   bodyweight -> reps, sets (push-ups, pull-ups...)
+export type ExerciseType = 'cardio' | 'weights' | 'bodyweight'
+
+// Every kind of exercise, in the order screens list them, with the name shown
+// to people. Screens loop over this, so adding a new kind only needs a line here.
+export const EXERCISE_TYPES: { type: ExerciseType; title: string }[] = [
+  { type: 'cardio', title: 'Cardio' },
+  { type: 'weights', title: 'Weights' },
+  { type: 'bodyweight', title: 'Body Weight' },
+]
 
 // Something you can do at the gym, e.g. "Running" or "Bench Press".
 export interface Exercise {
@@ -54,6 +65,13 @@ export interface WeightsEntry extends EntryBase {
   sets: number
 }
 
+// One body weight exercise (no added weight): e.g. 10 reps x 3 sets of push-ups.
+export interface BodyweightEntry extends EntryBase {
+  type: 'bodyweight'
+  reps: number
+  sets: number
+}
+
 // The longest name a workout template can have.
 export const MAX_TEMPLATE_NAME_LENGTH = 40
 
@@ -77,6 +95,6 @@ export interface BackupData {
   templates: Template[]
 }
 
-// An entry is either a cardio one or a weights one.
+// An entry is a cardio, weights or body weight one.
 // The 'type' field lets TypeScript know which fields are available.
-export type Entry = CardioEntry | WeightsEntry
+export type Entry = CardioEntry | WeightsEntry | BodyweightEntry

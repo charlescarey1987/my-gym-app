@@ -46,6 +46,9 @@ const STARTER_EXERCISES: { name: string; type: ExerciseType }[] = [
   { name: 'Bench Press', type: 'weights' },
   { name: 'Squat', type: 'weights' },
   { name: 'Deadlift', type: 'weights' },
+  { name: 'Push-ups', type: 'bodyweight' },
+  { name: 'Pull-ups', type: 'bodyweight' },
+  { name: 'Sit-ups', type: 'bodyweight' },
 ]
 
 // --- Settings (kept on this device only, not part of backups) ---
@@ -154,19 +157,24 @@ export function setActiveProfileId(profileId: string | null): void {
 // --- Exercises ---
 
 // Exercises are shared by everyone on the device. On first run, the starter
-// exercises are created and saved.
+// exercises are created and saved. If a later version of the app adds new
+// starter exercises, they are added too. That is safe because built-in
+// exercises can never be deleted or renamed, so a missing one always means the
+// data was saved before it existed.
 export function getExercises(): Exercise[] {
   const saved = load<Exercise>(KEYS.exercises)
-  if (saved.length > 0) return saved
 
-  const seeded: Exercise[] = STARTER_EXERCISES.map((e) => ({
-    id: newId(),
-    name: e.name,
-    type: e.type,
-    isCustom: false,
-  }))
-  save(KEYS.exercises, seeded)
-  return seeded
+  const missing = STARTER_EXERCISES.filter(
+    (starter) => !saved.some((e) => !e.isCustom && e.name === starter.name && e.type === starter.type),
+  )
+  if (missing.length === 0) return saved
+
+  const all: Exercise[] = [
+    ...saved,
+    ...missing.map((e) => ({ id: newId(), name: e.name, type: e.type, isCustom: false })),
+  ]
+  save(KEYS.exercises, all)
+  return all
 }
 
 export function addExercise(name: string, type: ExerciseType): Exercise {

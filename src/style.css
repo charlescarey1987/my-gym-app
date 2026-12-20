@@ -434,11 +434,6 @@ select {
   font-size: 0.8rem;
 }
 
-.see-all {
-  width: 100%;
-  margin-top: 0.5rem;
-}
-
 button.switch {
   width: 100%;
   margin-top: 1.5rem;
@@ -658,4 +653,24 @@ textarea {
 
 .workout-item.skipped {
   opacity: 0.55;
+}
+
+/* Inline rename on the Exercises screen */
+.rename-form {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.rename-form input {
+  flex: 1 1 10rem;
+  width: auto;
+  min-width: 0;
+}
+
+.rename-form .error {
+  flex-basis: 100%;
 }

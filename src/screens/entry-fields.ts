@@ -1,18 +1,20 @@
 // The number boxes for one workout entry (used by both the Log form and the
 // Edit form):
-//   Cardio  -> distance, time, difficulty
-//   Weights -> weight, reps, sets
+//   Cardio     -> distance, time, difficulty
+//   Weights    -> weight, reps, sets
+//   Body weight -> reps, sets
 
 import { el } from '../dom.ts'
 import { round2 } from '../stats.ts'
-import type { CardioEntry, Entry, ExerciseType, WeightsEntry } from '../types.ts'
+import type { BodyweightEntry, CardioEntry, Entry, ExerciseType, WeightsEntry } from '../types.ts'
 import { kgToUnit, kmToUnit, unitToKg, unitToKm, type Units } from '../units.ts'
 
 // The numbers typed into the form, before we add who/what/when.
-// (Spelled out per type so TypeScript keeps cardio and weights fields apart.)
+// (Spelled out per type so TypeScript keeps the fields of each type apart.)
 export type EntryValues =
   | Omit<CardioEntry, 'id' | 'profileId' | 'exerciseId' | 'date' | 'notes'>
   | Omit<WeightsEntry, 'id' | 'profileId' | 'exerciseId' | 'date' | 'notes'>
+  | Omit<BodyweightEntry, 'id' | 'profileId' | 'exerciseId' | 'date' | 'notes'>
 
 export interface EntryFields {
   elements: HTMLElement[] // the labelled inputs, ready to put on the page
@@ -90,6 +92,28 @@ export function buildEntryFields(type: ExerciseType, units: Units, initial?: Ent
         )
         if (!(distanceKm > 0)) return 'That distance is too small.'
         return { type: 'cardio', distanceKm, durationMin, difficulty: level }
+      },
+    }
+  }
+
+  if (type === 'bodyweight') {
+    const start = initial?.type === 'bodyweight' ? initial : null
+    const reps = numberField({ label: 'Repetitions', min: 1, step: '1', whole: true })
+    const sets = numberField({ label: 'Sets', min: 1, step: '1', whole: true })
+
+    if (start) {
+      reps.input.value = String(start.reps)
+      sets.input.value = String(start.sets)
+    }
+
+    return {
+      elements: [reps.wrapper, sets.wrapper],
+      read: () => {
+        const repCount = reps.input.valueAsNumber
+        const setCount = sets.input.valueAsNumber
+        if (!Number.isInteger(repCount) || repCount < 1) return 'Repetitions must be a whole number, 1 or more.'
+        if (!Number.isInteger(setCount) || setCount < 1) return 'Sets must be a whole number, 1 or more.'
+        return { type: 'bodyweight', reps: repCount, sets: setCount }
       },
     }
   }

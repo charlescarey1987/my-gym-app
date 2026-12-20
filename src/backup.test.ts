@@ -12,10 +12,12 @@ function validBackup() {
     exercises: [
       { id: 'e1', name: 'Running', type: 'cardio', isCustom: false },
       { id: 'e2', name: 'Bench Press', type: 'weights', isCustom: false },
+      { id: 'e3', name: 'Push-ups', type: 'bodyweight', isCustom: false },
     ],
     entries: [
       { id: 'n1', profileId: 'p1', exerciseId: 'e1', date: '2026-12-19', type: 'cardio', distanceKm: 5, durationMin: 30, difficulty: 6 },
       { id: 'n2', profileId: 'p1', exerciseId: 'e2', date: '2026-12-19', type: 'weights', weightKg: 60, reps: 8, sets: 3 },
+      { id: 'n3', profileId: 'p1', exerciseId: 'e3', date: '2026-12-19', type: 'bodyweight', reps: 10, sets: 3 },
     ],
     templates: [{ id: 't1', profileId: 'p1', name: 'Push day', exerciseIds: ['e2', 'e1'] }],
   }
@@ -57,6 +59,42 @@ describe('parseBackup: accepts good files', () => {
     })
     expect(typeof result).toBe('object')
     if (typeof result !== 'string') expect('junk' in result.entries[0]).toBe(false)
+  })
+})
+
+describe('parseBackup: body weight exercises', () => {
+  const rejects = (result: unknown): void => expect(typeof result).toBe('string')
+  const setEntry = (index: number, key: string, value: unknown) =>
+    parseChanged((b) => {
+      ;(b.entries[index] as Record<string, unknown>)[key] = value
+    })
+
+  it('keeps a body weight entry with only reps and sets', () => {
+    const result = parseBackup(JSON.stringify(validBackup()))
+    expect(typeof result).toBe('object')
+    if (typeof result !== 'string') {
+      expect(result.entries[2]).toEqual({ id: 'n3', profileId: 'p1', exerciseId: 'e3', date: '2026-12-19', type: 'bodyweight', reps: 10, sets: 3 })
+    }
+  })
+
+  it('rejects bad reps or sets', () => {
+    rejects(setEntry(2, 'reps', 0))
+    rejects(setEntry(2, 'reps', 2.5))
+    rejects(setEntry(2, 'reps', '10'))
+    rejects(setEntry(2, 'sets', 0))
+    rejects(setEntry(2, 'sets', null))
+  })
+
+  it('drops a weight field that does not belong on a body weight entry', () => {
+    const result = setEntry(2, 'weightKg', 50)
+    expect(typeof result).toBe('object')
+    if (typeof result !== 'string') expect('weightKg' in result.entries[2]).toBe(false)
+  })
+
+  it('rejects entries whose type does not match their exercise', () => {
+    rejects(setEntry(2, 'exerciseId', 'e2')) // body weight entry on a weights exercise
+    rejects(setEntry(1, 'exerciseId', 'e3')) // weights entry on a body weight exercise
+    rejects(setEntry(0, 'exerciseId', 'e3')) // cardio entry on a body weight exercise
   })
 })
 

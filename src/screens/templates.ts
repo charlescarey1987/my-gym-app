@@ -6,7 +6,7 @@
 import { el } from '../dom.ts'
 import { navigate } from '../router.ts'
 import { addTemplate, deleteTemplate, getExercises, getTemplates, updateTemplate } from '../storage.ts'
-import { MAX_TEMPLATE_NAME_LENGTH, type Exercise, type Profile, type Template } from '../types.ts'
+import { EXERCISE_TYPES, MAX_TEMPLATE_NAME_LENGTH, type Exercise, type Profile, type Template } from '../types.ts'
 
 // Buttons that start each of the profile's templates. Shows nothing if there are none.
 export function renderTemplateStarters(container: HTMLElement, profile: Profile): void {
@@ -113,7 +113,7 @@ export function renderTemplatesSection(
     }
 
     const checklist = el('div', 'checklist')
-    for (const [title, type] of [['Cardio', 'cardio'], ['Weights', 'weights']] as const) {
+    for (const { type, title } of EXERCISE_TYPES) {
       checklist.append(el('div', 'checklist-title', title))
       for (const exercise of exercises.filter((e) => e.type === type).sort((a, b) => a.name.localeCompare(b.name))) {
         const row = el('label', 'check-row')

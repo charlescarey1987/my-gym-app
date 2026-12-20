@@ -1,8 +1,8 @@
-// The Home screen: a quick summary, your personal bests and your latest workouts.
+// The Home screen: a quick summary and your personal bests.
 
 import { daysAgo } from '../dates.ts'
 import { el } from '../dom.ts'
-import { describeEntry, formatDate } from '../format.ts'
+import { formatDate } from '../format.ts'
 import { navigate } from '../router.ts'
 import { daysTrained, personalBests, type PersonalBest } from '../stats.ts'
 import { getEntries, getExercises } from '../storage.ts'
@@ -10,8 +10,6 @@ import type { Profile } from '../types.ts'
 import { formatDistance, formatPaceWithUnit, formatWeight, unitsOf, type Units } from '../units.ts'
 import { renderBackupCard } from './backup.ts'
 import { renderSettingsCard } from './settings.ts'
-
-const RECENT_COUNT = 5
 
 function statTile(label: string, value: string): HTMLElement {
   const tile = el('div', 'stat')
@@ -31,6 +29,8 @@ function renderBest(best: PersonalBest, name: string, units: Units): HTMLLIEleme
   item.append(el('div', 'pb-name', name))
   if (best.type === 'weights') {
     item.append(bestLine('Heaviest', formatWeight(best.heaviestKg, units.weight), best.heaviestDate))
+  } else if (best.type === 'bodyweight') {
+    item.append(bestLine('Most reps', `${best.mostReps} reps`, best.mostRepsDate))
   } else {
     item.append(
       bestLine('Longest', formatDistance(best.longestKm, units.distance), best.longestDate),
@@ -75,30 +75,6 @@ export function renderHome(
     for (const best of bests) bestList.append(renderBest(best, nameOf(best.exerciseId), units))
     bestsCard.append(bestList)
     container.append(bestsCard)
-
-    // --- Recent workouts ---
-    const recentHeading = el('h2', 'section-title', 'Recent workouts')
-    container.append(recentHeading)
-    const recent = el('ul', 'history-list')
-    for (const entry of entries.slice(0, RECENT_COUNT)) {
-      const item = el('li', 'history-item')
-      const text = el('div', 'history-text')
-      text.append(
-        el('div', 'history-title', nameOf(entry.exerciseId)),
-        el('div', 'history-details', describeEntry(entry, units)),
-        el('div', 'history-date', formatDate(entry.date)),
-      )
-      if (entry.notes) text.append(el('div', 'history-notes', entry.notes))
-      item.append(text)
-      recent.append(item)
-    }
-    container.append(recent)
-
-    if (entries.length > RECENT_COUNT) {
-      const seeAll = el('button', 'see-all', 'See all in History')
-      seeAll.addEventListener('click', () => navigate('history'))
-      container.append(seeAll)
-    }
   }
 
   const switchButton = el('button', 'switch', 'Switch profile')

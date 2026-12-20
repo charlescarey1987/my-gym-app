@@ -3,15 +3,18 @@ import {
   distanceByDay,
   formatPace,
   heaviestByDay,
+  onlyBodyweight,
   onlyCardio,
   onlyWeights,
   daysTrained,
   paceByDay,
   personalBests,
+  repsByDay,
   round2,
+  totalReps,
   volumeByDay,
 } from './stats.ts'
-import type { CardioEntry, WeightsEntry } from './types.ts'
+import type { BodyweightEntry, CardioEntry, WeightsEntry } from './types.ts'
 
 let counter = 0
 function weights(date: string, weightKg: number, reps: number, sets: number): WeightsEntry {
@@ -68,6 +71,49 @@ describe('cardio stats', () => {
     // 30 min for 5 km, then 25 min for 5 km -> 55 min / 10 km = 5.5
     const result = paceByDay([cardio('2026-12-01', 5, 30), cardio('2026-12-01', 5, 25)])
     expect(result).toEqual([{ date: '2026-12-01', value: 5.5 }])
+  })
+})
+
+function bodyweight(date: string, reps: number, sets: number): BodyweightEntry {
+  return { id: `b${counter++}`, type: 'bodyweight', profileId: 'p', exerciseId: 'e', date, reps, sets }
+}
+
+describe('body weight stats', () => {
+  it('totalReps is reps x sets', () => {
+    expect(totalReps(bodyweight('2026-12-01', 10, 3))).toBe(30)
+  })
+
+  it('repsByDay adds up the total reps of every entry on a day, oldest day first', () => {
+    const entries = [
+      bodyweight('2026-12-05', 8, 4), // 32
+      bodyweight('2026-12-01', 10, 3), // 30
+      bodyweight('2026-12-05', 20, 1), // 20 -> 52 that day
+    ]
+    expect(repsByDay(entries)).toEqual([
+      { date: '2026-12-01', value: 30 },
+      { date: '2026-12-05', value: 52 },
+    ])
+  })
+
+  it('onlyBodyweight picks out just the body weight entries', () => {
+    const mixed = [weights('2026-12-01', 60, 8, 3), bodyweight('2026-12-01', 10, 3), cardio('2026-12-01', 5, 30)]
+    expect(onlyBodyweight(mixed)).toHaveLength(1)
+    expect(onlyBodyweight(mixed)[0].type).toBe('bodyweight')
+  })
+
+  it('personal best is the most reps in a single session, first reached on its date', () => {
+    const entry = (date: string, reps: number, sets: number) => ({ ...bodyweight(date, reps, sets), exerciseId: 'pushups' })
+    const [best] = personalBests([
+      entry('2026-12-01', 10, 3), // 30
+      entry('2026-12-03', 15, 3), // 45
+      entry('2026-12-04', 9, 5), // 45: ties, so the date stays 12-03
+      entry('2026-12-02', 20, 1), // 20
+    ])
+    expect(best).toEqual({ type: 'bodyweight', exerciseId: 'pushups', mostReps: 45, mostRepsDate: '2026-12-03' })
+  })
+
+  it('a day trained with body weight exercises counts in daysTrained', () => {
+    expect(daysTrained([bodyweight('2026-12-01', 10, 3), bodyweight('2026-12-02', 10, 3)])).toBe(2)
   })
 })
 

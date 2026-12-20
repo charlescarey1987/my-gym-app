@@ -52,13 +52,14 @@ function logWeights(profileId: string, exerciseId: string, date: string, weightK
 }
 
 describe('exercises', () => {
-  it('creates the six starter exercises on first use, and keeps the same ones afterwards', () => {
+  it('creates the nine starter exercises on first use, and keeps the same ones afterwards', () => {
     const first = getExercises()
-    expect(first.map((e) => e.name).sort()).toEqual(
-      ['Bench Press', 'Cycling', 'Deadlift', 'Rowing', 'Running', 'Squat'],
-    )
+    expect(first.map((e) => e.name).sort()).toEqual([
+      'Bench Press', 'Cycling', 'Deadlift', 'Pull-ups', 'Push-ups', 'Rowing', 'Running', 'Sit-ups', 'Squat',
+    ])
     expect(first.filter((e) => e.type === 'cardio')).toHaveLength(3)
     expect(first.filter((e) => e.type === 'weights')).toHaveLength(3)
+    expect(first.filter((e) => e.type === 'bodyweight')).toHaveLength(3)
     expect(first.every((e) => !e.isCustom)).toBe(true)
     expect(getExercises()).toEqual(first) // same ids, not re-created
   })
@@ -83,7 +84,41 @@ describe('exercises', () => {
   it('deleteExercise ignores built-in exercises', () => {
     const builtIn = getExercises()[0]
     deleteExercise(builtIn.id)
-    expect(getExercises()).toHaveLength(6)
+    expect(getExercises()).toHaveLength(9)
+  })
+
+  it("adds the new built-in body weight exercises to data saved before that type existed", () => {
+    // What an older version saved: only the original six built-ins, plus one custom exercise.
+    const old = [
+      { id: 'a', name: 'Running', type: 'cardio', isCustom: false },
+      { id: 'b', name: 'Bench Press', type: 'weights', isCustom: false },
+      { id: 'c', name: 'Swimming', type: 'cardio', isCustom: true },
+    ]
+    data.set('gym.exercises', JSON.stringify(old))
+
+    const exercises = getExercises()
+
+    expect(exercises.slice(0, 3)).toEqual(old) // existing exercises (and their ids) are untouched
+    const added = exercises.slice(3)
+    expect(added.every((e) => !e.isCustom)).toBe(true)
+    expect(added.filter((e) => e.type === 'bodyweight').map((e) => e.name).sort()).toEqual(['Pull-ups', 'Push-ups', 'Sit-ups'])
+    // The other missing starters (Cycling, Rowing, Squat, Deadlift) are filled in too, with no duplicates.
+    expect(exercises.map((e) => e.name).filter((n) => n === 'Running')).toHaveLength(1)
+    expect(exercises).toHaveLength(10)
+  })
+
+  it('does not add the starters again once they are saved', () => {
+    const first = getExercises()
+    expect(getExercises()).toEqual(first)
+    expect(JSON.parse(data.get('gym.exercises')!)).toHaveLength(9)
+  })
+
+  it('treats a custom exercise with a starter name as different from the built-in', () => {
+    // A custom "Push-ups" does not stop the built-in one from being added.
+    data.set('gym.exercises', JSON.stringify([{ id: 'x', name: 'Push-ups', type: 'bodyweight', isCustom: true }]))
+    const pushups = getExercises().filter((e) => e.name === 'Push-ups')
+    expect(pushups).toHaveLength(2)
+    expect(pushups.filter((e) => e.isCustom)).toHaveLength(1)
   })
 
   it('deleteExercise removes a custom exercise and the entries logged with it', () => {
@@ -327,6 +362,19 @@ describe('entries', () => {
     })
   })
 
+  it('saves body weight entries and keeps them through export and restore', () => {
+    const sam = addProfile('Sam', '#4f8cff')
+    const pushups = getExercises().find((e) => e.name === 'Push-ups')!
+    addEntry({ type: 'bodyweight', profileId: sam.id, exerciseId: pushups.id, date: '2026-12-01', reps: 12, sets: 3, notes: 'strict form' })
+
+    const parsed = parseBackup(JSON.stringify(getAllData()))
+    expect(typeof parsed).toBe('object')
+    if (typeof parsed !== 'string') {
+      replaceAllData(parsed)
+      expect(getEntries(sam.id)).toMatchObject([{ type: 'bodyweight', reps: 12, sets: 3, notes: 'strict form' }])
+    }
+  })
+
   it('deleteEntry removes just that entry', () => {
     const sam = addProfile('Sam', '#4f8cff')
     const squat = getExercises().find((e) => e.name === 'Squat')!
@@ -384,7 +432,7 @@ describe('backup and restore', () => {
     if (typeof parsed !== 'string') {
       expect(parsed.profiles).toEqual([sam])
       expect(parsed.entries).toHaveLength(1)
-      expect(parsed.exercises).toHaveLength(6)
+      expect(parsed.exercises).toHaveLength(9)
     }
   })
 

@@ -6,7 +6,7 @@ import { todayLocal } from '../dates.ts'
 import { el } from '../dom.ts'
 import { describeEntry } from '../format.ts'
 import { addEntry, getEntries, getExercises } from '../storage.ts'
-import { MAX_NOTES_LENGTH, type Exercise, type Profile } from '../types.ts'
+import { EXERCISE_TYPES, MAX_NOTES_LENGTH, type Exercise, type Profile } from '../types.ts'
 import { unitsOf } from '../units.ts'
 import { buildEntryFields, type EntryValues } from './entry-fields.ts'
 import { renderRestTimer } from './rest-timer.ts'
@@ -26,7 +26,7 @@ export function renderLog(container: HTMLElement, profile: Profile): void {
   // --- Exercise picker, grouped by type ---
   const exerciseSelect = el('select')
   exerciseSelect.setAttribute('aria-label', 'Exercise')
-  for (const [title, type] of [['Cardio', 'cardio'], ['Weights', 'weights']] as const) {
+  for (const { type, title } of EXERCISE_TYPES) {
     const group = el('optgroup')
     group.label = title
     for (const e of exercises.filter((x) => x.type === type).sort((a, b) => a.name.localeCompare(b.name))) {

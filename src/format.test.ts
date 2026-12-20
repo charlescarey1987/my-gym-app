@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest'
+import { describeEntry } from './format.ts'
+import type { Entry } from './types.ts'
+
+const base = { id: 'x', profileId: 'p', exerciseId: 'e', date: '2026-12-20' }
+const metric = { weight: 'kg', distance: 'km' } as const
+const imperial = { weight: 'lb', distance: 'mi' } as const
+
+describe('describeEntry', () => {
+  it('describes a weights entry in the profile\'s weight unit', () => {
+    const entry: Entry = { ...base, type: 'weights', weightKg: 60, reps: 8, sets: 3 }
+    expect(describeEntry(entry, metric)).toBe('60 kg x 8 reps x 3 sets')
+    expect(describeEntry(entry, imperial)).toBe('132.28 lb x 8 reps x 3 sets')
+  })
+
+  it('describes a cardio entry in the profile\'s distance unit', () => {
+    const entry: Entry = { ...base, type: 'cardio', distanceKm: 5, durationMin: 30, difficulty: 6 }
+    expect(describeEntry(entry, metric)).toBe('5 km in 30 min - difficulty 6/10')
+    expect(describeEntry(entry, imperial)).toBe('3.11 mi in 30 min - difficulty 6/10')
+  })
+
+  it('describes a body weight entry with the total reps, whatever the units', () => {
+    const entry: Entry = { ...base, type: 'bodyweight', reps: 10, sets: 3 }
+    expect(describeEntry(entry, metric)).toBe('10 reps x 3 sets (30 total)')
+    expect(describeEntry(entry, imperial)).toBe('10 reps x 3 sets (30 total)')
+  })
+})
