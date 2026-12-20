@@ -1,0 +1,47 @@
+// A tiny router: the current screen is stored in the page address after the
+// "#" (e.g. index.html#history). That means the browser's Back button works
+// and refreshing the page keeps you on the same screen.
+// Some screens also carry an id, e.g. "#workout/<template id>".
+
+export type Route = 'home' | 'log' | 'exercises' | 'history' | 'progress' | 'workout'
+
+// The screens that have a button on the tab bar ('workout' is reached from a template).
+export type TabRoute = Exclude<Route, 'workout'>
+
+export const ROUTES: { route: TabRoute; label: string; icon: string }[] = [
+  { route: 'home', label: 'Home', icon: '🏠' },
+  { route: 'log', label: 'Log', icon: '➕' },
+  { route: 'exercises', label: 'Exercises', icon: '🏋️' },
+  { route: 'history', label: 'History', icon: '📋' },
+  { route: 'progress', label: 'Progress', icon: '📈' },
+]
+
+export interface CurrentRoute {
+  route: Route
+  param: string | null // the id after the slash, if there is one
+}
+
+export function getRoute(): CurrentRoute {
+  const [name, rawParam] = location.hash.replace('#', '').split('/')
+  const known = name === 'workout' || ROUTES.some((r) => r.route === name)
+  if (!known) return { route: 'home', param: null }
+
+  let param: string | null = null
+  if (rawParam) {
+    try {
+      param = decodeURIComponent(rawParam)
+    } catch {
+      param = null // a damaged address: treat as no id
+    }
+  }
+  return { route: name as Route, param }
+}
+
+export function navigate(route: Route, param?: string): void {
+  location.hash = param ? `${route}/${encodeURIComponent(param)}` : route
+}
+
+// Call `callback` whenever the address changes to another screen.
+export function onRouteChange(callback: () => void): void {
+  window.addEventListener('hashchange', callback)
+}

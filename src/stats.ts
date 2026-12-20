@@ -1,0 +1,144 @@
+// Pure calculation helpers for the progress charts. They only take data in and
+// give numbers back (no screen or storage code), which makes them easy to test.
+
+import type { CardioEntry, Entry, WeightsEntry } from './types.ts'
+
+export interface DayPoint {
+  date: string // YYYY-MM-DD
+  value: number
+}
+
+export function onlyCardio(entries: Entry[]): CardioEntry[] {
+  return entries.filter((e): e is CardioEntry => e.type === 'cardio')
+}
+
+export function onlyWeights(entries: Entry[]): WeightsEntry[] {
+  return entries.filter((e): e is WeightsEntry => e.type === 'weights')
+}
+
+// Combine several entries on the same date into one number, oldest date first.
+function byDay<T extends { date: string }>(
+  items: T[],
+  combine: (sameDay: T[]) => number,
+): DayPoint[] {
+  const groups = new Map<string, T[]>()
+  for (const item of items) {
+    groups.set(item.date, [...(groups.get(item.date) ?? []), item])
+  }
+  return [...groups.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, sameDay]) => ({ date, value: combine(sameDay) }))
+}
+
+// Weights: the heaviest weight lifted each day.
+export function heaviestByDay(entries: WeightsEntry[]): DayPoint[] {
+  return byDay(entries, (day) => Math.max(...day.map((e) => e.weightKg)))
+}
+
+// Weights: total volume each day = weight x reps x sets, added up.
+export function volumeByDay(entries: WeightsEntry[]): DayPoint[] {
+  return byDay(entries, (day) => day.reduce((sum, e) => sum + e.weightKg * e.reps * e.sets, 0))
+}
+
+// Cardio: total distance each day.
+export function distanceByDay(entries: CardioEntry[]): DayPoint[] {
+  return byDay(entries, (day) => day.reduce((sum, e) => sum + e.distanceKm, 0))
+}
+
+// Cardio: pace each day in minutes per km (lower is faster).
+export function paceByDay(entries: CardioEntry[]): DayPoint[] {
+  return byDay(entries, (day) => {
+    const minutes = day.reduce((sum, e) => sum + e.durationMin, 0)
+    const km = day.reduce((sum, e) => sum + e.distanceKm, 0)
+    return minutes / km
+  })
+}
+
+// --- Personal bests ---
+
+export interface WeightsBest {
+  type: 'weights'
+  exerciseId: string
+  heaviestKg: number
+  heaviestDate: string
+}
+
+export interface CardioBest {
+  type: 'cardio'
+  exerciseId: string
+  longestKm: number
+  longestDate: string
+  fastestPace: number // minutes per km, lower is faster
+  fastestDate: string
+}
+
+export type PersonalBest = WeightsBest | CardioBest
+
+// The best result for every exercise in the list. When two sessions tie, the
+// date shown is the first time the record was reached.
+export function personalBests(entries: Entry[]): PersonalBest[] {
+  const oldestFirst = [...entries].sort((a, b) => a.date.localeCompare(b.date))
+  const bests = new Map<string, PersonalBest>()
+
+  for (const entry of oldestFirst) {
+    const current = bests.get(entry.exerciseId)
+
+    if (entry.type === 'weights') {
+      if (!current) {
+        bests.set(entry.exerciseId, {
+          type: 'weights',
+          exerciseId: entry.exerciseId,
+          heaviestKg: entry.weightKg,
+          heaviestDate: entry.date,
+        })
+      } else if (current.type === 'weights' && entry.weightKg > current.heaviestKg) {
+        current.heaviestKg = entry.weightKg
+        current.heaviestDate = entry.date
+      }
+    } else {
+      const pace = entry.durationMin / entry.distanceKm
+      if (!current) {
+        bests.set(entry.exerciseId, {
+          type: 'cardio',
+          exerciseId: entry.exerciseId,
+          longestKm: entry.distanceKm,
+          longestDate: entry.date,
+          fastestPace: pace,
+          fastestDate: entry.date,
+        })
+      } else if (current.type === 'cardio') {
+        if (entry.distanceKm > current.longestKm) {
+          current.longestKm = entry.distanceKm
+          current.longestDate = entry.date
+        }
+        if (pace < current.fastestPace) {
+          current.fastestPace = pace
+          current.fastestDate = entry.date
+        }
+      }
+    }
+  }
+  return [...bests.values()]
+}
+
+// How many different days have entries, optionally only on or after `since`.
+export function daysTrained(entries: Entry[], since?: string): number {
+  const days = new Set(entries.filter((e) => !since || e.date >= since).map((e) => e.date))
+  return days.size
+}
+
+// 5.5 -> "5:30" (minutes:seconds per km)
+export function formatPace(minPerKm: number): string {
+  let minutes = Math.floor(minPerKm)
+  let seconds = Math.round((minPerKm - minutes) * 60)
+  if (seconds === 60) {
+    minutes += 1
+    seconds = 0
+  }
+  return `${minutes}:${String(seconds).padStart(2, '0')}`
+}
+
+// Round to at most 2 decimals and drop trailing zeros: 12.5, 7, 3.33
+export function round2(n: number): number {
+  return Math.round(n * 100) / 100
+}

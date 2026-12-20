@@ -1,0 +1,170 @@
+import { describe, expect, it } from 'vitest'
+import {
+  distanceByDay,
+  formatPace,
+  heaviestByDay,
+  onlyCardio,
+  onlyWeights,
+  daysTrained,
+  paceByDay,
+  personalBests,
+  round2,
+  volumeByDay,
+} from './stats.ts'
+import type { CardioEntry, WeightsEntry } from './types.ts'
+
+let counter = 0
+function weights(date: string, weightKg: number, reps: number, sets: number): WeightsEntry {
+  return { id: `w${counter++}`, type: 'weights', profileId: 'p', exerciseId: 'e', date, weightKg, reps, sets }
+}
+function cardio(date: string, distanceKm: number, durationMin: number): CardioEntry {
+  return { id: `c${counter++}`, type: 'cardio', profileId: 'p', exerciseId: 'e', date, distanceKm, durationMin, difficulty: 5 }
+}
+
+describe('weights stats', () => {
+  it('heaviestByDay takes the heaviest weight of each day, oldest day first', () => {
+    const entries = [
+      weights('2026-12-05', 70, 5, 3),
+      weights('2026-12-01', 60, 8, 3),
+      weights('2026-12-05', 80, 3, 1),
+    ]
+    expect(heaviestByDay(entries)).toEqual([
+      { date: '2026-12-01', value: 60 },
+      { date: '2026-12-05', value: 80 },
+    ])
+  })
+
+  it('volumeByDay adds up weight x reps x sets for each day', () => {
+    const entries = [
+      weights('2026-12-01', 60, 8, 3), // 1440
+      weights('2026-12-01', 50, 10, 2), // 1000
+      weights('2026-12-02', 20, 10, 1), // 200
+    ]
+    expect(volumeByDay(entries)).toEqual([
+      { date: '2026-12-01', value: 2440 },
+      { date: '2026-12-02', value: 200 },
+    ])
+  })
+
+  it('a bodyweight exercise (0 kg) has 0 volume rather than an error', () => {
+    expect(volumeByDay([weights('2026-12-01', 0, 10, 3)])).toEqual([{ date: '2026-12-01', value: 0 }])
+  })
+})
+
+describe('cardio stats', () => {
+  it('distanceByDay adds up distance per day', () => {
+    const entries = [cardio('2026-12-01', 5, 30), cardio('2026-12-01', 2.5, 15), cardio('2026-12-03', 10, 60)]
+    expect(distanceByDay(entries)).toEqual([
+      { date: '2026-12-01', value: 7.5 },
+      { date: '2026-12-03', value: 10 },
+    ])
+  })
+
+  it('paceByDay is minutes per km', () => {
+    expect(paceByDay([cardio('2026-12-01', 5, 30)])).toEqual([{ date: '2026-12-01', value: 6 }])
+  })
+
+  it('paceByDay for several sessions in a day uses total time / total distance', () => {
+    // 30 min for 5 km, then 25 min for 5 km -> 55 min / 10 km = 5.5
+    const result = paceByDay([cardio('2026-12-01', 5, 30), cardio('2026-12-01', 5, 25)])
+    expect(result).toEqual([{ date: '2026-12-01', value: 5.5 }])
+  })
+})
+
+describe('onlyCardio / onlyWeights', () => {
+  it('split a mixed list by type', () => {
+    const mixed = [weights('2026-12-01', 60, 8, 3), cardio('2026-12-01', 5, 30)]
+    expect(onlyCardio(mixed)).toHaveLength(1)
+    expect(onlyCardio(mixed)[0].type).toBe('cardio')
+    expect(onlyWeights(mixed)).toHaveLength(1)
+    expect(onlyWeights(mixed)[0].type).toBe('weights')
+  })
+})
+
+describe('personalBests', () => {
+  function withExercise<T extends WeightsEntry | CardioEntry>(entry: T, exerciseId: string): T {
+    return { ...entry, exerciseId }
+  }
+
+  it('finds the heaviest weight and the date it was first lifted', () => {
+    const [best] = personalBests([
+      withExercise(weights('2026-12-01', 60, 8, 3), 'bench'),
+      withExercise(weights('2026-12-05', 80, 3, 1), 'bench'),
+      withExercise(weights('2026-12-09', 80, 5, 1), 'bench'), // ties the record: date stays 12-05
+      withExercise(weights('2026-12-03', 70, 5, 3), 'bench'),
+    ])
+    expect(best).toEqual({ type: 'weights', exerciseId: 'bench', heaviestKg: 80, heaviestDate: '2026-12-05' })
+  })
+
+  it('finds the longest distance and the fastest pace, which can be different days', () => {
+    const [best] = personalBests([
+      withExercise(cardio('2026-12-01', 10, 70), 'run'), // 7:00 /km, longest
+      withExercise(cardio('2026-12-02', 5, 25), 'run'), // 5:00 /km, fastest
+      withExercise(cardio('2026-12-03', 5, 30), 'run'), // 6:00 /km
+    ])
+    expect(best).toEqual({
+      type: 'cardio',
+      exerciseId: 'run',
+      longestKm: 10,
+      longestDate: '2026-12-01',
+      fastestPace: 5,
+      fastestDate: '2026-12-02',
+    })
+  })
+
+  it('gives one result per exercise', () => {
+    const bests = personalBests([
+      withExercise(weights('2026-12-01', 60, 8, 3), 'bench'),
+      withExercise(weights('2026-12-01', 100, 5, 3), 'squat'),
+      withExercise(cardio('2026-12-01', 5, 30), 'run'),
+    ])
+    expect(bests.map((b) => b.exerciseId).sort()).toEqual(['bench', 'run', 'squat'])
+  })
+
+  it('returns nothing for no entries', () => {
+    expect(personalBests([])).toEqual([])
+  })
+})
+
+describe('daysTrained', () => {
+  const entries = [
+    weights('2026-12-01', 60, 8, 3),
+    cardio('2026-12-01', 5, 30), // same day: counts once
+    weights('2026-12-10', 60, 8, 3),
+    weights('2026-12-15', 60, 8, 3),
+  ]
+
+  it('counts different days, not entries', () => {
+    expect(daysTrained(entries)).toBe(3)
+  })
+
+  it('only counts days on or after the cutoff', () => {
+    expect(daysTrained(entries, '2026-12-10')).toBe(2)
+    expect(daysTrained(entries, '2026-12-16')).toBe(0)
+  })
+})
+
+describe('formatPace', () => {
+  it('shows minutes:seconds', () => {
+    expect(formatPace(5.5)).toBe('5:30')
+    expect(formatPace(6)).toBe('6:00')
+    expect(formatPace(4.25)).toBe('4:15')
+  })
+
+  it('pads seconds with a leading zero', () => {
+    expect(formatPace(5 + 5 / 60)).toBe('5:05')
+  })
+
+  it('rolls 59.6 seconds up to the next minute instead of showing 4:60', () => {
+    expect(formatPace(4 + 59.6 / 60)).toBe('5:00')
+  })
+})
+
+describe('round2', () => {
+  it('rounds to at most two decimals', () => {
+    expect(round2(3.14159)).toBe(3.14)
+    expect(round2(7)).toBe(7)
+    expect(round2(12.5)).toBe(12.5)
+    expect(round2(0.1 + 0.2)).toBe(0.3)
+  })
+})

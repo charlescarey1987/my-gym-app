@@ -1,0 +1,59 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { getRoute, navigate } from './router.ts'
+
+// The router reads and writes the page address, so we give it a stand-in.
+let fakeLocation: { hash: string }
+
+beforeEach(() => {
+  fakeLocation = { hash: '' }
+  vi.stubGlobal('location', fakeLocation)
+})
+
+describe('getRoute', () => {
+  it('defaults to home when there is no address, or an unknown one', () => {
+    expect(getRoute()).toEqual({ route: 'home', param: null })
+    fakeLocation.hash = '#nonsense'
+    expect(getRoute()).toEqual({ route: 'home', param: null })
+  })
+
+  it('knows each tab', () => {
+    for (const route of ['home', 'log', 'exercises', 'history', 'progress']) {
+      fakeLocation.hash = `#${route}`
+      expect(getRoute()).toEqual({ route, param: null })
+    }
+  })
+
+  it('reads the id after a slash on a workout address', () => {
+    fakeLocation.hash = '#workout/abc-123'
+    expect(getRoute()).toEqual({ route: 'workout', param: 'abc-123' })
+  })
+
+  it('decodes special characters in the id', () => {
+    fakeLocation.hash = '#workout/a%2Fb'
+    expect(getRoute()).toEqual({ route: 'workout', param: 'a/b' })
+  })
+
+  it('treats a damaged id as no id instead of crashing', () => {
+    fakeLocation.hash = '#workout/%E0%A4%A'
+    expect(getRoute()).toEqual({ route: 'workout', param: null })
+  })
+
+  it('does not let an unknown screen name through just because it has an id', () => {
+    fakeLocation.hash = '#admin/123'
+    expect(getRoute()).toEqual({ route: 'home', param: null })
+  })
+})
+
+describe('navigate', () => {
+  it('sets the address for a tab', () => {
+    navigate('history')
+    expect(fakeLocation.hash).toBe('history')
+  })
+
+  it('adds an encoded id when given one, and it reads back the same', () => {
+    navigate('workout', 'a/b c')
+    expect(fakeLocation.hash).toBe('workout/a%2Fb%20c')
+    fakeLocation.hash = '#' + fakeLocation.hash
+    expect(getRoute()).toEqual({ route: 'workout', param: 'a/b c' })
+  })
+})

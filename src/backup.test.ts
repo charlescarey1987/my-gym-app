@@ -1,0 +1,256 @@
+import { describe, expect, it } from 'vitest'
+import { parseBackup } from './backup.ts'
+import { MAX_NOTES_LENGTH, MAX_TEMPLATE_NAME_LENGTH } from './types.ts'
+
+// A small, valid backup. Each test copies it and breaks one thing.
+function validBackup() {
+  return {
+    app: 'gym-buddy',
+    version: 1,
+    exportedAt: '2026-12-20T10:00:00.000Z',
+    profiles: [{ id: 'p1', name: 'Sam', colour: '#4f8cff' }],
+    exercises: [
+      { id: 'e1', name: 'Running', type: 'cardio', isCustom: false },
+      { id: 'e2', name: 'Bench Press', type: 'weights', isCustom: false },
+    ],
+    entries: [
+      { id: 'n1', profileId: 'p1', exerciseId: 'e1', date: '2026-12-19', type: 'cardio', distanceKm: 5, durationMin: 30, difficulty: 6 },
+      { id: 'n2', profileId: 'p1', exerciseId: 'e2', date: '2026-12-19', type: 'weights', weightKg: 60, reps: 8, sets: 3 },
+    ],
+    templates: [{ id: 't1', profileId: 'p1', name: 'Push day', exerciseIds: ['e2', 'e1'] }],
+  }
+}
+
+type Backup = ReturnType<typeof validBackup>
+
+// Applies `change` to a fresh copy and returns what parseBackup says.
+function parseChanged(change: (backup: Backup) => void) {
+  const backup = validBackup()
+  change(backup)
+  return parseBackup(JSON.stringify(backup))
+}
+
+describe('parseBackup: accepts good files', () => {
+  it('accepts a valid backup and returns the same data', () => {
+    expect(parseBackup(JSON.stringify(validBackup()))).toEqual(validBackup())
+  })
+
+  it('accepts a backup with no data', () => {
+    const result = parseChanged((b) => {
+      b.profiles = []
+      b.entries = []
+      b.templates = []
+    })
+    expect(typeof result).toBe('object')
+  })
+
+  it('accepts 0 kg for bodyweight exercises', () => {
+    const result = parseChanged((b) => {
+      ;(b.entries[1] as { weightKg: number }).weightKg = 0
+    })
+    expect(typeof result).toBe('object')
+  })
+
+  it('drops fields it does not know about', () => {
+    const result = parseChanged((b) => {
+      ;(b.entries[0] as Record<string, unknown>).junk = 'x'
+    })
+    expect(typeof result).toBe('object')
+    if (typeof result !== 'string') expect('junk' in result.entries[0]).toBe(false)
+  })
+})
+
+describe('parseBackup: workout templates', () => {
+  const rejects = (result: unknown): void => expect(typeof result).toBe('string')
+  const change = (fn: (template: Record<string, unknown>) => void) =>
+    parseChanged((b) => fn(b.templates[0] as unknown as Record<string, unknown>))
+
+  it('keeps templates, with their exercises in the saved order', () => {
+    const result = parseBackup(JSON.stringify(validBackup()))
+    expect(typeof result).toBe('object')
+    if (typeof result !== 'string') expect(result.templates[0].exerciseIds).toEqual(['e2', 'e1'])
+  })
+
+  it('accepts older backups that have no templates at all', () => {
+    const backup: Partial<Backup> = validBackup()
+    delete backup.templates
+    const result = parseBackup(JSON.stringify(backup))
+    expect(typeof result).toBe('object')
+    if (typeof result !== 'string') expect(result.templates).toEqual([])
+  })
+
+  it('rejects templates that are not a list', () => {
+    rejects(parseChanged((b) => { (b as unknown as Record<string, unknown>).templates = 'nope' }))
+  })
+
+  it('rejects a bad name', () => {
+    rejects(change((t) => { t.name = '  ' }))
+    rejects(change((t) => { t.name = 'x'.repeat(MAX_TEMPLATE_NAME_LENGTH + 1) }))
+  })
+
+  it('rejects a template for a profile that is not in the backup', () => {
+    rejects(change((t) => { t.profileId = 'ghost' }))
+  })
+
+  it('rejects empty, unknown or repeated exercises', () => {
+    rejects(change((t) => { t.exerciseIds = [] }))
+    rejects(change((t) => { t.exerciseIds = ['e1', 'ghost'] }))
+    rejects(change((t) => { t.exerciseIds = ['e1', 'e1'] }))
+    rejects(change((t) => { t.exerciseIds = 'e1' }))
+  })
+
+  it('rejects duplicate template ids', () => {
+    rejects(parseChanged((b) => { b.templates.push({ ...b.templates[0] }) }))
+  })
+})
+
+describe('parseBackup: unit settings', () => {
+  function withUnits(weightUnit: unknown, distanceUnit: unknown) {
+    return parseChanged((b) => {
+      Object.assign(b.profiles[0], { weightUnit, distanceUnit })
+    })
+  }
+
+  it('keeps valid unit settings', () => {
+    const result = withUnits('lb', 'mi')
+    expect(typeof result).toBe('object')
+    if (typeof result !== 'string') {
+      expect(result.profiles[0]).toMatchObject({ weightUnit: 'lb', distanceUnit: 'mi' })
+    }
+  })
+
+  it('accepts profiles with no unit settings (older backups)', () => {
+    const result = parseBackup(JSON.stringify(validBackup()))
+    expect(typeof result).toBe('object')
+    if (typeof result !== 'string') {
+      expect('weightUnit' in result.profiles[0]).toBe(false)
+      expect('distanceUnit' in result.profiles[0]).toBe(false)
+    }
+  })
+
+  it('rejects unknown units', () => {
+    expect(typeof withUnits('stone', undefined)).toBe('string')
+    expect(typeof withUnits(undefined, 'furlongs')).toBe('string')
+    expect(typeof withUnits(5, undefined)).toBe('string')
+    expect(typeof withUnits(null, undefined)).toBe('string')
+  })
+})
+
+describe('parseBackup: notes', () => {
+  function withNotes(notes: unknown) {
+    return parseChanged((b) => {
+      ;(b.entries[0] as Record<string, unknown>).notes = notes
+    })
+  }
+
+  it('keeps a note, trimmed', () => {
+    const result = withNotes('  felt strong  ')
+    expect(typeof result).toBe('object')
+    if (typeof result !== 'string') expect(result.entries[0].notes).toBe('felt strong')
+  })
+
+  it('accepts entries with no notes at all (older backups)', () => {
+    const result = parseBackup(JSON.stringify(validBackup()))
+    expect(typeof result).toBe('object')
+    if (typeof result !== 'string') expect('notes' in result.entries[0]).toBe(false)
+  })
+
+  it('treats an empty or spaces-only note as no note', () => {
+    for (const blank of ['', '   ']) {
+      const result = withNotes(blank)
+      expect(typeof result).toBe('object')
+      if (typeof result !== 'string') expect('notes' in result.entries[0]).toBe(false)
+    }
+  })
+
+  it('accepts a note of exactly the maximum length, and rejects one character more', () => {
+    expect(typeof withNotes('x'.repeat(MAX_NOTES_LENGTH))).toBe('object')
+    expect(typeof withNotes('x'.repeat(MAX_NOTES_LENGTH + 1))).toBe('string')
+  })
+
+  it('rejects a note that is not text', () => {
+    expect(typeof withNotes(42)).toBe('string')
+    expect(typeof withNotes({ text: 'hi' })).toBe('string')
+    expect(typeof withNotes(null)).toBe('string')
+  })
+
+  it('keeps line breaks and symbols as plain text', () => {
+    const result = withNotes('line 1\nline 2 <b>not bold</b>')
+    expect(typeof result).toBe('object')
+    if (typeof result !== 'string') expect(result.entries[0].notes).toBe('line 1\nline 2 <b>not bold</b>')
+  })
+})
+
+describe('parseBackup: rejects bad files with a message', () => {
+  const rejects = (result: unknown): void => expect(typeof result).toBe('string')
+
+  it('rejects text that is not JSON', () => rejects(parseBackup('hello')))
+  it('rejects JSON that is not an object', () => {
+    rejects(parseBackup('null'))
+    rejects(parseBackup('[]'))
+    rejects(parseBackup('42'))
+  })
+  it('rejects a file from another app', () => rejects(parseChanged((b) => { b.app = 'other' })))
+  it('rejects an unknown version', () => rejects(parseChanged((b) => { (b as { version: number }).version = 2 })))
+  it('rejects a missing list', () => {
+    const backup: Partial<Backup> = validBackup()
+    delete backup.entries
+    rejects(parseBackup(JSON.stringify(backup)))
+  })
+
+  it('rejects a colour that is not #rrggbb (colours go into page styles)', () => {
+    rejects(parseChanged((b) => { b.profiles[0].colour = 'red; background:url(x)' }))
+    rejects(parseChanged((b) => { b.profiles[0].colour = '#fff' }))
+  })
+
+  it('rejects an empty or very long profile name', () => {
+    rejects(parseChanged((b) => { b.profiles[0].name = '   ' }))
+    rejects(parseChanged((b) => { b.profiles[0].name = 'x'.repeat(31) }))
+  })
+
+  it('rejects duplicate ids', () => {
+    rejects(parseChanged((b) => { b.profiles.push({ ...b.profiles[0] }) }))
+    rejects(parseChanged((b) => { b.exercises.push({ ...b.exercises[0] }) }))
+    rejects(parseChanged((b) => { b.entries.push({ ...b.entries[0] }) }))
+  })
+
+  it('rejects an exercise with an unknown type', () => {
+    rejects(parseChanged((b) => { (b.exercises[0] as { type: string }).type = 'yoga' }))
+  })
+
+  it('rejects entries that point at a missing profile or exercise', () => {
+    rejects(parseChanged((b) => { b.entries[0].profileId = 'ghost' }))
+    rejects(parseChanged((b) => { b.entries[0].exerciseId = 'ghost' }))
+  })
+
+  it("rejects an entry whose type doesn't match its exercise", () => {
+    rejects(parseChanged((b) => { b.entries[0].exerciseId = 'e2' }))
+  })
+
+  it('rejects impossible dates', () => {
+    rejects(parseChanged((b) => { b.entries[0].date = '2026-02-31' }))
+    rejects(parseChanged((b) => { b.entries[0].date = '20/12/2026' }))
+  })
+
+  it('rejects bad cardio numbers', () => {
+    const set = (key: string, value: unknown) =>
+      parseChanged((b) => { (b.entries[0] as Record<string, unknown>)[key] = value })
+    rejects(set('distanceKm', 0))
+    rejects(set('distanceKm', -1))
+    rejects(set('distanceKm', '5'))
+    rejects(set('durationMin', 0))
+    rejects(set('difficulty', 0))
+    rejects(set('difficulty', 11))
+    rejects(set('difficulty', 5.5))
+  })
+
+  it('rejects bad weights numbers', () => {
+    const set = (key: string, value: unknown) =>
+      parseChanged((b) => { (b.entries[1] as Record<string, unknown>)[key] = value })
+    rejects(set('weightKg', -5))
+    rejects(set('weightKg', null))
+    rejects(set('reps', 0))
+    rejects(set('sets', 2.5))
+    rejects(set('sets', 0))
+  })
+})
