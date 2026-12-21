@@ -43,6 +43,7 @@ export interface Exercise {
 }
 
 // The longest note you can write on an entry.
+export const MAX_DIFFICULTY = 100 // highest cardio machine difficulty setting
 export const MAX_NOTES_LENGTH = 200
 
 // Fields shared by every logged workout entry.
@@ -59,7 +60,7 @@ export interface CardioEntry extends EntryBase {
   type: 'cardio'
   distanceKm: number
   durationMin: number
-  difficulty: number // 1 (easy) to 10 (very hard)
+  difficulty: number // the machine's difficulty setting, 1 to MAX_DIFFICULTY
 }
 
 // One weights exercise: e.g. 60 kg x 8 reps x 3 sets.

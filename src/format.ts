@@ -15,11 +15,11 @@ export function formatDate(isoDate: string): string {
   })
 }
 
-// "60 kg x 8 reps x 3 sets" or "5 km in 30 min - difficulty 6/10",
+// "60 kg x 8 reps x 3 sets" or "5 km in 30 min - difficulty setting 6",
 // shown in the person's own units.
 export function describeEntry(entry: Entry, units: Units): string {
   if (entry.type === 'cardio') {
-    return `${formatDistance(entry.distanceKm, units.distance)} in ${entry.durationMin} min - difficulty ${entry.difficulty}/10`
+    return `${formatDistance(entry.distanceKm, units.distance)} in ${entry.durationMin} min - difficulty setting ${entry.difficulty}`
   }
   if (entry.type === 'bodyweight') {
     return `${entry.reps} reps x ${entry.sets} sets (${entry.reps * entry.sets} total)`

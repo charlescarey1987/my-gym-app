@@ -6,7 +6,7 @@
 
 import { el } from '../dom.ts'
 import { round2 } from '../stats.ts'
-import type { BodyweightEntry, CardioEntry, Entry, ExerciseType, WeightsEntry } from '../types.ts'
+import { MAX_DIFFICULTY, type BodyweightEntry, type CardioEntry, type Entry, type ExerciseType, type WeightsEntry } from '../types.ts'
 import { kgToUnit, kmToUnit, unitToKg, unitToKm, type Units } from '../units.ts'
 
 // The numbers typed into the form, before we add who/what/when.
@@ -65,7 +65,7 @@ export function buildEntryFields(type: ExerciseType, units: Units, initial?: Ent
     const start = initial?.type === 'cardio' ? initial : null
     const distance = numberField({ label: `Distance (${units.distance})`, min: 0.01, step: 'any' })
     const duration = numberField({ label: 'Time (minutes)', min: 0.1, step: 'any' })
-    const difficulty = numberField({ label: 'Difficulty (1 easy - 10 very hard)', min: 1, max: 10, step: '1', whole: true })
+    const difficulty = numberField({ label: `Difficulty Setting (1-${MAX_DIFFICULTY})`, min: 1, max: MAX_DIFFICULTY, step: '1', whole: true })
 
     if (start) {
       distance.input.value = String(round2(kmToUnit(start.distanceKm, units.distance)))
@@ -82,7 +82,7 @@ export function buildEntryFields(type: ExerciseType, units: Units, initial?: Ent
         const level = difficulty.input.valueAsNumber
         if (!(typedDistance > 0)) return 'Enter a distance greater than 0.'
         if (!(durationMin > 0)) return 'Enter a time greater than 0.'
-        if (!Number.isInteger(level) || level < 1 || level > 10) return 'Difficulty must be a whole number from 1 to 10.'
+        if (!Number.isInteger(level) || level < 1 || level > MAX_DIFFICULTY) return `Difficulty setting must be a whole number from 1 to ${MAX_DIFFICULTY}.`
         // Always saved in km.
         const distanceKm = chooseStored(
           distance.input.value,

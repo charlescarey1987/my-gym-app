@@ -289,7 +289,9 @@ describe('parseBackup: rejects bad files with a message', () => {
     rejects(set('distanceKm', '5'))
     rejects(set('durationMin', 0))
     rejects(set('difficulty', 0))
-    rejects(set('difficulty', 11))
+    rejects(set('difficulty', 101))
+    expect(typeof parseChanged((b) => { (b.entries[0] as Record<string, unknown>).difficulty = 100 })).toBe('object')
+    expect(typeof parseChanged((b) => { (b.entries[0] as Record<string, unknown>).difficulty = 55 })).toBe('object')
     rejects(set('difficulty', 5.5))
   })
 

@@ -15,8 +15,8 @@ describe('describeEntry', () => {
 
   it('describes a cardio entry in the profile\'s distance unit', () => {
     const entry: Entry = { ...base, type: 'cardio', distanceKm: 5, durationMin: 30, difficulty: 6 }
-    expect(describeEntry(entry, metric)).toBe('5 km in 30 min - difficulty 6/10')
-    expect(describeEntry(entry, imperial)).toBe('3.11 mi in 30 min - difficulty 6/10')
+    expect(describeEntry(entry, metric)).toBe('5 km in 30 min - difficulty setting 6')
+    expect(describeEntry(entry, imperial)).toBe('3.11 mi in 30 min - difficulty setting 6')
   })
 
   it('describes a body weight entry with the total reps, whatever the units', () => {

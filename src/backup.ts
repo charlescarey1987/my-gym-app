@@ -5,6 +5,7 @@
 import { isValidPhoto } from './photo.ts'
 import {
   EXERCISE_TYPES,
+  MAX_DIFFICULTY,
   MAX_NOTES_LENGTH,
   MAX_TEMPLATE_NAME_LENGTH,
   type BackupData,
@@ -193,7 +194,7 @@ export function parseBackup(fileText: string): BackupData | string {
       if (
         !isNumber(raw.distanceKm, 0, false) ||
         !isNumber(raw.durationMin, 0, false) ||
-        !isWhole(raw.difficulty, 1, 10)
+        !isWhole(raw.difficulty, 1, MAX_DIFFICULTY)
       ) {
         return `${label} has invalid cardio numbers.`
       }
