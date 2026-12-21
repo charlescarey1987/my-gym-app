@@ -80,6 +80,17 @@ export function markLocked(profileId: string): void {
   }
 }
 
+// Locks every profile again. Called whenever you leave a profile (back to the
+// "Who's training?" screen) or sign out, so picking a PIN-protected profile
+// again always asks for its PIN.
+export function lockAll(): void {
+  try {
+    sessionStorage.removeItem(UNLOCKED_KEY)
+  } catch {
+    // ignore
+  }
+}
+
 // A profile needs its PIN typed if it has one and hasn't been opened this session.
 export function needsPin(profile: Profile): boolean {
   return !!profile.pinHash && !isUnlocked(profile.id)

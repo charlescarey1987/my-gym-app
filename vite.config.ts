@@ -18,8 +18,8 @@ export default defineConfig({
         start_url: '.',
         scope: '.',
         display: 'standalone', // opens like a normal app, without browser bars
-        theme_color: '#4f8cff',
-        background_color: '#f5f6fa',
+        theme_color: '#255f63',
+        background_color: '#fdeee9',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },

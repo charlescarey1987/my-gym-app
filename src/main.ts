@@ -17,7 +17,7 @@ import { renderProgress } from './screens/progress.ts'
 import { renderWorkout } from './screens/workout.ts'
 import { renderPinGate } from './screens/pin-gate.ts'
 import { renderViewProfile } from './screens/view-profile.ts'
-import { needsPin } from './pin.ts'
+import { lockAll, needsPin } from './pin.ts'
 import { initUpdateBanner } from './update-banner.ts'
 import { getActiveProfileId, getProfiles, setActiveProfileId } from './storage.ts'
 
@@ -37,9 +37,15 @@ function render(): void {
   // Online sync set up but nobody signed in: show the sign-in screen first.
   const auth = getAuthState()
   if (auth !== 'signed-in') {
+    lockAll() // signing out locks every PIN-protected profile too
     const gate = el('main')
     app.replaceChildren(gate)
-    if (auth === 'signed-out') renderSignIn(gate)
+    if (auth === 'signed-out') {
+      // Forget who was last using the app, so the next sign-in starts at "Who's training?".
+      // (Not done while 'loading', or reopening the app would forget it every time.)
+      setActiveProfileId(null)
+      renderSignIn(gate)
+    }
     return
   }
 
@@ -57,8 +63,10 @@ function render(): void {
   const main = el('main')
   app.replaceChildren(main)
 
-  // No profile chosen yet: show the profile picker (no tab bar).
+  // No profile chosen yet: show the profile picker (no tab bar). Reaching this
+  // screen locks every PIN-protected profile again.
   if (!profile) {
+    lockAll()
     renderProfiles(main, render)
     return
   }

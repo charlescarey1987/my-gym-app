@@ -1,3 +1,25 @@
+:root {
+  /* Palette: apricot peach, japonica, porsche, zambezi, casal */
+  --apricot: #fbc9be;
+  --japonica: #d87b65;
+  --porsche: #ecb865;
+  --zambezi: #695356;
+  --casal: #255f63;
+
+  --bg: #fdeee9; /* light apricot tint */
+  --surface: #fffaf8;
+  --text: #2e2325;
+  --text-2: #4a3a3d;
+  --muted: var(--zambezi);
+  --border: #ecc5bb;
+  --divider: #f3d9d2;
+  --chip: #f8ded7;
+  --primary: var(--casal);
+  --primary-soft: #f9d9d1;
+  --accent: var(--japonica);
+  --highlight: var(--porsche);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -5,8 +27,8 @@
 body {
   margin: 0;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  background: #f5f6fa;
-  color: #1c1e26;
+  background: var(--bg);
+  color: var(--text);
 }
 
 main {
@@ -28,7 +50,7 @@ h2 {
 }
 
 .hint {
-  color: #5f6473;
+  color: var(--muted);
 }
 
 button,
@@ -41,15 +63,15 @@ button {
   cursor: pointer;
   min-height: 44px; /* comfortable to tap on a phone */
   padding: 0.5rem 1rem;
-  border: 1px solid #d0d4de;
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
   color: inherit;
 }
 
 button.primary {
-  background: #4f8cff;
-  border-color: #4f8cff;
+  background: var(--primary);
+  border-color: var(--primary);
   color: #fff;
   font-weight: 600;
 }
@@ -59,9 +81,9 @@ textarea {
   width: 100%;
   min-height: 44px;
   padding: 0.5rem 0.75rem;
-  border: 1px solid #d0d4de;
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
 }
 
 .card {
@@ -71,7 +93,7 @@ textarea {
   margin-top: 1.5rem;
   padding: 1rem;
   border-radius: 14px;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
 }
 
@@ -174,7 +196,7 @@ textarea {
 .toggle {
   display: flex;
   overflow: hidden;
-  border: 1px solid #d0d4de;
+  border: 1px solid var(--border);
   border-radius: 10px;
 }
 
@@ -182,12 +204,12 @@ textarea {
   flex: 1;
   border: none;
   border-radius: 0;
-  background: #fff;
+  background: var(--surface);
   font-weight: 600;
 }
 
 .toggle-option.selected {
-  background: #4f8cff;
+  background: var(--primary);
   color: #fff;
 }
 
@@ -211,7 +233,7 @@ textarea {
   margin: 0 auto;
   padding: 0.6rem 0.75rem;
   border-radius: 12px;
-  background: #1c1e26;
+  background: var(--text);
   color: #fff;
   box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
 }
@@ -303,7 +325,7 @@ button.back {
 }
 
 .swatch.selected {
-  border-color: #1c1e26;
+  border-color: var(--text);
 }
 
 /* Bottom tab bar */
@@ -320,8 +342,8 @@ main.has-tabs {
   justify-content: center;
   gap: 0.25rem;
   padding: 0.4rem 0.5rem calc(0.4rem + env(safe-area-inset-bottom));
-  border-top: 1px solid #d0d4de;
-  background: #fff;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .tab {
@@ -334,7 +356,7 @@ main.has-tabs {
   padding: 0.3rem 0.25rem;
   border: none;
   background: none;
-  color: #5f6473;
+  color: var(--muted);
   font-size: 0.75rem;
 }
 
@@ -343,7 +365,7 @@ main.has-tabs {
 }
 
 .tab.active {
-  color: #4f8cff;
+  color: var(--primary);
   font-weight: 700;
 }
 
@@ -352,9 +374,9 @@ select {
   width: 100%;
   min-height: 44px;
   padding: 0.5rem 0.75rem;
-  border: 1px solid #d0d4de;
+  border: 1px solid var(--border);
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
   font: inherit;
 }
 
@@ -373,7 +395,7 @@ select {
   gap: 0.5rem;
   padding: 0.4rem 0.4rem 0.4rem 0.75rem;
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 }
 
@@ -394,15 +416,15 @@ button.exercise-name {
 
 button.exercise-name::after {
   content: '›';
-  color: #5f6473;
+  color: var(--muted);
   font-size: 1.4rem;
 }
 
 .badge {
   padding: 0.15rem 0.5rem;
   border-radius: 999px;
-  background: #eceef4;
-  color: #5f6473;
+  background: var(--chip);
+  color: var(--muted);
   font-size: 0.75rem;
 }
 
@@ -469,7 +491,7 @@ button.danger {
   gap: 0.5rem;
   padding: 0.6rem 0.6rem 0.6rem 0.9rem;
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 }
 
@@ -488,7 +510,7 @@ button.danger {
 
 .history-date {
   margin-top: 0.1rem;
-  color: #5f6473;
+  color: var(--muted);
   font-size: 0.85rem;
 }
 
@@ -503,7 +525,7 @@ button.danger {
   flex: 1;
   padding: 0.75rem;
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
   text-align: center;
 }
@@ -514,7 +536,7 @@ button.danger {
 }
 
 .stat-label {
-  color: #5f6473;
+  color: var(--muted);
   font-size: 0.8rem;
 }
 
@@ -546,7 +568,7 @@ select {
 
 /* Visible outline when using the keyboard */
 :focus-visible {
-  outline: 3px solid #4f8cff;
+  outline: 3px solid var(--primary);
   outline-offset: 2px;
 }
 
@@ -607,7 +629,7 @@ select {
 
 .pb-label {
   width: 4.5rem;
-  color: #5f6473;
+  color: var(--muted);
 }
 
 .pb-value {
@@ -616,7 +638,7 @@ select {
 
 .pb-date {
   margin-left: auto;
-  color: #5f6473;
+  color: var(--muted);
   font-size: 0.8rem;
 }
 
@@ -681,8 +703,8 @@ button.switch {
 }
 
 .timer-presets .preset.selected {
-  border-color: #4f8cff;
-  background: #e8f0ff;
+  border-color: var(--primary);
+  background: var(--primary-soft);
   font-weight: 700;
 }
 
@@ -693,7 +715,7 @@ textarea {
 
 .history-notes {
   margin-top: 0.3rem;
-  color: #3d4152;
+  color: var(--text-2);
   font-size: 0.9rem;
   font-style: italic;
   white-space: pre-wrap; /* keep line breaks the user typed */
@@ -736,7 +758,7 @@ textarea {
   gap: 0.5rem;
   padding: 0.6rem 0.6rem 0.6rem 0.9rem;
   border-radius: 12px;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
 }
 
@@ -759,7 +781,7 @@ textarea {
 
 .checklist-title {
   margin-top: 0.5rem;
-  color: #5f6473;
+  color: var(--muted);
   font-size: 0.85rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -784,7 +806,7 @@ textarea {
 }
 
 .check-order {
-  color: #4f8cff;
+  color: var(--primary);
   font-weight: 700;
 }
 
@@ -794,7 +816,7 @@ textarea {
   flex-direction: column;
   gap: 0.5rem;
   padding-top: 0.75rem;
-  border-top: 1px solid #e3e6ee;
+  border-top: 1px solid var(--divider);
 }
 
 .workout-item-head {
@@ -859,4 +881,13 @@ textarea {
 
 .rename-form .error {
   flex-basis: 100%;
+}
+
+/* Palette accents */
+h1 {
+  color: var(--casal);
+}
+
+.stat-value {
+  color: var(--japonica);
 }

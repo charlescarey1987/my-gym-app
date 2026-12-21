@@ -3,6 +3,7 @@ import { parseBackup } from './backup.ts'
 import {
   createPin,
   isUnlocked,
+  lockAll,
   markLocked,
   markUnlocked,
   needsPin,
@@ -64,6 +65,16 @@ describe('unlocking for the session', () => {
     expect(needsPin(profile)).toBe(false)
     markLocked(profile.id)
     expect(needsPin(profile)).toBe(true)
+  })
+
+  it('lockAll (leaving a profile, or signing out) locks every unlocked profile again', async () => {
+    const sam = { ...addProfile('Sam', '#4f8cff'), ...(await createPin('1234')) }
+    const alex = { ...addProfile('Alex', '#ff6b6b'), ...(await createPin('5678')) }
+    markUnlocked(sam.id)
+    markUnlocked(alex.id)
+    lockAll()
+    expect(needsPin(sam)).toBe(true)
+    expect(needsPin(alex)).toBe(true)
   })
 
   it('a profile without a PIN is never locked', () => {

@@ -13,7 +13,7 @@ import {
   setActiveProfileId,
 } from '../storage.ts'
 
-const COLOURS = ['#4f8cff', '#ff6b6b', '#2ec4b6', '#ffb347', '#a77bff', '#ff7eb6']
+const COLOURS = ['#255f63', '#d87b65', '#ecb865', '#695356', '#3e8a8f', '#e9a091']
 
 // Draws the screen into `container`. `onSelect` is called after a profile is chosen.
 export function renderProfiles(container: HTMLElement, onSelect: () => void): void {
