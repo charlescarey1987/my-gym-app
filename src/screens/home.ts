@@ -10,6 +10,7 @@ import type { Profile } from '../types.ts'
 import { formatDistance, formatPaceWithUnit, formatWeight, unitsOf, type Units } from '../units.ts'
 import { renderAvatar } from './avatar.ts'
 import { renderBackupCard } from './backup.ts'
+import { renderSignOut } from './sign-out.ts'
 
 function statTile(label: string, value: string): HTMLElement {
   const tile = el('div', 'stat')
@@ -121,4 +122,6 @@ export function renderHome(
   const settingsButton = el('button', 'switch', '⚙️ Settings')
   settingsButton.addEventListener('click', () => navigate('settings'))
   container.append(settingsButton)
+
+  renderSignOut(container)
 }

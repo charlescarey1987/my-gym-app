@@ -191,6 +191,12 @@ textarea {
   color: #fff;
 }
 
+.signed-in-as {
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
 button.go {
   width: 100%;
   margin-top: 1.5rem;

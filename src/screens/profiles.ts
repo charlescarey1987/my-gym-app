@@ -1,10 +1,11 @@
-﻿// The "Who's training?" screen: pick a profile, add one, or delete one.
+// The "Who's training?" screen: pick a profile, add one, or delete one.
 
 import { el } from '../dom.ts'
 import { navigate } from '../router.ts'
 import { renderAvatar } from './avatar.ts'
 import { renderBackupCard } from './backup.ts'
 import { createPhotoPicker } from './photo-picker.ts'
+import { renderSignOut } from './sign-out.ts'
 import {
   addProfile,
   getProfiles,
@@ -116,4 +117,6 @@ export function renderProfiles(container: HTMLElement, onSelect: () => void): vo
 
   // Lets you restore a backup even when there are no profiles yet.
   renderBackupCard(container, onSelect)
+
+  renderSignOut(container)
 }
