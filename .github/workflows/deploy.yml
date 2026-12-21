@@ -1,12 +1,11 @@
 # Builds the app and publishes it to GitHub Pages.
-# For now it only runs when you start it by hand (Actions tab > Run workflow),
-# so pushing code to GitHub does NOT publish the app.
-# To deploy automatically on every push to "main", add this under "on:":
-#   push:
-#     branches: [main]
+# Runs on every push to "main", and can also be started by hand
+# (Actions tab > Run workflow).
 name: Deploy to GitHub Pages
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
