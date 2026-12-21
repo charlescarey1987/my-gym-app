@@ -2,6 +2,7 @@
 // (damaged, edited by hand, or not ours at all), so every field is verified and
 // we build clean copies containing only the fields we know about.
 
+import { isValidPhoto } from './photo.ts'
 import {
   EXERCISE_TYPES,
   MAX_NOTES_LENGTH,
@@ -89,10 +90,16 @@ export function parseBackup(fileText: string): BackupData | string {
     if (distanceUnit !== undefined && distanceUnit !== 'km' && distanceUnit !== 'mi') {
       return `${label} has an invalid distance unit.`
     }
+    // The picture is optional too, and must be a small JPEG data URL.
+    const photo = raw.photo
+    if (photo !== undefined && !isValidPhoto(photo)) {
+      return `${label} has an invalid picture.`
+    }
     profiles.push({
       id,
       name,
       colour,
+      ...(photo ? { photo } : {}),
       ...(weightUnit ? { weightUnit } : {}),
       ...(distanceUnit ? { distanceUnit } : {}),
     })

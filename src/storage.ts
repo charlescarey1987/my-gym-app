@@ -2,6 +2,7 @@
 // Right now it saves to the browser's localStorage. Later we can swap the
 // inside of these functions for an online database without touching any screens.
 
+import { isValidPhoto } from './photo.ts'
 import type { BackupData, Entry, Exercise, ExerciseType, Profile, Template } from './types.ts'
 import type { Units } from './units.ts'
 
@@ -109,10 +110,38 @@ export function getProfiles(): Profile[] {
   return load<Profile>(KEYS.profiles)
 }
 
-export function addProfile(name: string, colour: string): Profile {
-  const profile: Profile = { id: newId(), name: name.trim(), colour }
+export const MAX_PROFILE_NAME_LENGTH = 30
+
+export function addProfile(name: string, colour: string, photo?: string | null): Profile {
+  const profile: Profile = {
+    id: newId(),
+    name: name.trim(),
+    colour,
+    ...(isValidPhoto(photo) ? { photo } : {}),
+  }
   save(KEYS.profiles, [...getProfiles(), profile])
   return profile
+}
+
+// Change a profile's name and/or picture. Leave a field out to keep it; pass
+// `photo: null` to remove the picture. An empty or too-long name, or a picture
+// that isn't a valid small JPEG, is ignored.
+export function updateProfile(
+  profileId: string,
+  changes: { name?: string; photo?: string | null },
+): void {
+  const name = changes.name?.trim()
+  save(
+    KEYS.profiles,
+    getProfiles().map((p) => {
+      if (p.id !== profileId) return p
+      const next: Profile = { ...p }
+      if (name && name.length <= MAX_PROFILE_NAME_LENGTH) next.name = name
+      if (changes.photo === null) delete next.photo
+      else if (isValidPhoto(changes.photo)) next.photo = changes.photo
+      return next
+    }),
+  )
 }
 
 // Deleting a profile also deletes all of their workout entries.

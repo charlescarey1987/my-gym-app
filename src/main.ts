@@ -6,6 +6,7 @@ import { renderHistory } from './screens/history.ts'
 import { renderHome } from './screens/home.ts'
 import { renderLog } from './screens/log.ts'
 import { renderProfiles } from './screens/profiles.ts'
+import { renderProfileSettings } from './screens/profile-settings.ts'
 import { renderProgress } from './screens/progress.ts'
 import { renderWorkout } from './screens/workout.ts'
 import { getActiveProfileId, getProfiles, setActiveProfileId } from './storage.ts'
@@ -43,13 +44,16 @@ function render(): void {
       )
       break
     case 'log':
-      renderLog(main, profile)
+      renderLog(main, profile, param)
       break
     case 'exercises':
       renderExercises(main, profile)
       break
     case 'workout':
       renderWorkout(main, profile, param)
+      break
+    case 'settings':
+      renderProfileSettings(main, profile)
       break
     case 'history':
       renderHistory(main, profile)
@@ -62,7 +66,8 @@ function render(): void {
   // Bottom tab bar
   const nav = el('nav', 'tabs')
   nav.setAttribute('aria-label', 'Main')
-  const activeTab = route === 'workout' ? 'log' : route // a workout counts as part of Log
+  // A workout counts as part of Log; Settings counts as part of Home.
+  const activeTab = route === 'workout' ? 'log' : route === 'settings' ? 'home' : route
   for (const item of ROUTES) {
     const tab = el('button', 'tab')
     tab.append(el('span', 'tab-icon', item.icon), el('span', undefined, item.label))

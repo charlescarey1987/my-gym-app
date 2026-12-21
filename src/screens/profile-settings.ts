@@ -1,0 +1,68 @@
+// The Settings screen (reached from the bottom of Home): change this
+// profile's name and picture.
+
+import { el } from '../dom.ts'
+import { navigate } from '../router.ts'
+import { getProfiles, MAX_PROFILE_NAME_LENGTH, updateProfile } from '../storage.ts'
+import type { Profile } from '../types.ts'
+import { createPhotoPicker } from './photo-picker.ts'
+
+export function renderProfileSettings(container: HTMLElement, profile: Profile): void {
+  container.append(el('h1', undefined, 'Settings'))
+
+  const back = el('button', 'back', '← Back to Home')
+  back.addEventListener('click', () => navigate('home'))
+  container.append(back)
+
+  // --- Name ---
+  const nameCard = el('form', 'card')
+  nameCard.append(el('h2', undefined, 'Profile name'))
+
+  const nameInput = el('input')
+  nameInput.type = 'text'
+  nameInput.value = profile.name
+  nameInput.maxLength = MAX_PROFILE_NAME_LENGTH
+  nameInput.required = true
+  nameInput.setAttribute('aria-label', 'Profile name')
+
+  const save = el('button', 'primary', 'Save name')
+  save.type = 'submit'
+  const nameStatus = el('p', 'hint')
+  nameStatus.setAttribute('role', 'status')
+
+  nameCard.addEventListener('submit', (event) => {
+    event.preventDefault()
+    const name = nameInput.value.trim()
+    if (!name) {
+      nameStatus.textContent = 'Please type a name.'
+      return
+    }
+    try {
+      updateProfile(profile.id, { name })
+      nameInput.value = name
+      nameStatus.textContent = 'Name saved.'
+      picker.refresh() // the letter shown when there's no photo may have changed
+    } catch {
+      nameStatus.textContent = "Couldn't save the name (the browser may be out of space)."
+    }
+  })
+
+  nameCard.append(nameInput, save, nameStatus)
+
+  // --- Picture ---
+  const pictureCard = el('section', 'card')
+  pictureCard.append(el('h2', undefined, 'Profile picture'))
+
+  const picker = createPhotoPicker({
+    getLook: () => ({
+      name: nameInput.value || profile.name,
+      colour: getProfiles().find((p) => p.id === profile.id)?.colour ?? profile.colour,
+    }),
+    initial: profile.photo,
+    onChange: (photo) => updateProfile(profile.id, { photo }),
+    successMessage: 'Picture saved.',
+  })
+  pictureCard.append(picker.element)
+
+  container.append(nameCard, pictureCard)
+}

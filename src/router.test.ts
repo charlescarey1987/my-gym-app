@@ -23,6 +23,11 @@ describe('getRoute', () => {
     }
   })
 
+  it('knows the settings screen, which is not a tab', () => {
+    fakeLocation.hash = '#settings'
+    expect(getRoute()).toEqual({ route: 'settings', param: null })
+  })
+
   it('reads the id after a slash on a workout address', () => {
     fakeLocation.hash = '#workout/abc-123'
     expect(getRoute()).toEqual({ route: 'workout', param: 'abc-123' })

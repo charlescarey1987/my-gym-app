@@ -3,10 +3,11 @@
 // and refreshing the page keeps you on the same screen.
 // Some screens also carry an id, e.g. "#workout/<template id>".
 
-export type Route = 'home' | 'log' | 'exercises' | 'history' | 'progress' | 'workout'
+export type Route = 'home' | 'log' | 'exercises' | 'history' | 'progress' | 'workout' | 'settings'
 
-// The screens that have a button on the tab bar ('workout' is reached from a template).
-export type TabRoute = Exclude<Route, 'workout'>
+// The screens that have a button on the tab bar ('workout' is reached from a
+// template, 'settings' from a button at the bottom of Home).
+export type TabRoute = Exclude<Route, 'workout' | 'settings'>
 
 export const ROUTES: { route: TabRoute; label: string; icon: string }[] = [
   { route: 'home', label: 'Home', icon: '🏠' },
@@ -23,7 +24,7 @@ export interface CurrentRoute {
 
 export function getRoute(): CurrentRoute {
   const [name, rawParam] = location.hash.replace('#', '').split('/')
-  const known = name === 'workout' || ROUTES.some((r) => r.route === name)
+  const known = name === 'workout' || name === 'settings' || ROUTES.some((r) => r.route === name)
   if (!known) return { route: 'home', param: null }
 
   let param: string | null = null

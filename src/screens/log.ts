@@ -12,7 +12,8 @@ import { buildEntryFields, type EntryValues } from './entry-fields.ts'
 import { renderRestTimer } from './rest-timer.ts'
 import { renderTemplateStarters } from './templates.ts'
 
-export function renderLog(container: HTMLElement, profile: Profile): void {
+// `preselectId` (from the Exercises screen) is the exercise to have chosen already.
+export function renderLog(container: HTMLElement, profile: Profile, preselectId: string | null = null): void {
   container.replaceChildren()
   container.append(el('h1', undefined, 'Log a workout'))
   renderRestTimer(container)
@@ -36,6 +37,8 @@ export function renderLog(container: HTMLElement, profile: Profile): void {
     }
     exerciseSelect.append(group)
   }
+  // An unknown id (e.g. a deleted exercise) is ignored and the first one stays selected.
+  if (preselectId && exercises.some((e) => e.id === preselectId)) exerciseSelect.value = preselectId
   const exerciseField = el('label', 'field')
   exerciseField.append(el('span', undefined, 'Exercise'), exerciseSelect)
 

@@ -2,6 +2,7 @@
 // delete your own custom ones. Built-in starter exercises are read-only.
 
 import { el } from '../dom.ts'
+import { navigate } from '../router.ts'
 import { addExercise, deleteExercise, getExercises, renameExercise } from '../storage.ts'
 import { EXERCISE_TYPES, type Exercise, type ExerciseType, type Profile } from '../types.ts'
 import { renderTemplatesSection } from './templates.ts'
@@ -87,7 +88,12 @@ export function renderExercises(container: HTMLElement, profile: Profile): void 
 
 function renderRow(exercise: Exercise, refresh: () => void): HTMLLIElement {
   const row = el('li', 'exercise-item')
-  row.append(el('span', 'exercise-name', exercise.name))
+  // Tapping the name opens the Log screen with this exercise already chosen.
+  const pick = el('button', 'exercise-name', exercise.name)
+  pick.type = 'button'
+  pick.setAttribute('aria-label', `Log ${exercise.name}`)
+  pick.addEventListener('click', () => navigate('log', exercise.id))
+  row.append(pick)
 
   if (!exercise.isCustom) {
     row.append(el('span', 'badge', 'Built-in'))

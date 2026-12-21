@@ -22,6 +22,7 @@ import {
   setProfileUnits,
   setRestSeconds,
   updateEntry,
+  updateProfile,
   updateTemplate,
 } from './storage.ts'
 import type { Entry } from './types.ts'
@@ -140,6 +141,49 @@ describe('profiles', () => {
     const profile = addProfile('  Alex ', '#ff6b6b')
     expect(profile).toMatchObject({ name: 'Alex', colour: '#ff6b6b' })
     expect(getProfiles()).toEqual([profile])
+  })
+
+  const PHOTO = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ'
+
+  it('addProfile keeps a valid picture and ignores an invalid one', () => {
+    expect(addProfile('Sam', '#4f8cff', PHOTO).photo).toBe(PHOTO)
+    const bad = addProfile('Alex', '#ff6b6b', 'https://example.com/x.jpg')
+    expect(bad.photo).toBeUndefined()
+    expect('photo' in bad).toBe(false)
+  })
+
+  it('updateProfile changes the name (trimmed) and leaves everything else alone', () => {
+    const sam = addProfile('Sam', '#4f8cff', PHOTO)
+    const alex = addProfile('Alex', '#ff6b6b')
+    updateProfile(sam.id, { name: '  Samantha ' })
+    expect(getProfiles()).toEqual([{ ...sam, name: 'Samantha' }, alex])
+  })
+
+  it('updateProfile ignores an empty or too-long name', () => {
+    const sam = addProfile('Sam', '#4f8cff')
+    updateProfile(sam.id, { name: '   ' })
+    updateProfile(sam.id, { name: 'x'.repeat(31) })
+    expect(getProfiles()[0].name).toBe('Sam')
+  })
+
+  it('updateProfile sets, replaces and removes the picture', () => {
+    const sam = addProfile('Sam', '#4f8cff')
+    updateProfile(sam.id, { photo: PHOTO })
+    expect(getProfiles()[0].photo).toBe(PHOTO)
+    updateProfile(sam.id, { name: 'Sammy' }) // leaving photo out keeps it
+    expect(getProfiles()[0].photo).toBe(PHOTO)
+    updateProfile(sam.id, { photo: 'not a picture' }) // invalid is ignored
+    expect(getProfiles()[0].photo).toBe(PHOTO)
+    updateProfile(sam.id, { photo: null })
+    expect('photo' in getProfiles()[0]).toBe(false)
+  })
+
+  it('a profile picture survives export and import', () => {
+    const sam = addProfile('Sam', '#4f8cff', PHOTO)
+    const parsed = parseBackup(JSON.stringify(getAllData()))
+    expect(typeof parsed).toBe('object')
+    if (typeof parsed === 'string') return
+    expect(parsed.profiles[0]).toEqual(sam)
   })
 
   it('remembers the active profile', () => {

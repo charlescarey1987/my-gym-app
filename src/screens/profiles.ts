@@ -1,11 +1,14 @@
-// The "Who's training?" screen: pick a profile, add one, or delete one.
+﻿// The "Who's training?" screen: pick a profile, add one, or delete one.
 
 import { el } from '../dom.ts'
+import { renderAvatar } from './avatar.ts'
 import { renderBackupCard } from './backup.ts'
+import { createPhotoPicker } from './photo-picker.ts'
 import {
   addProfile,
   deleteProfile,
   getProfiles,
+  MAX_PROFILE_NAME_LENGTH,
   setActiveProfileId,
 } from '../storage.ts'
 
@@ -17,7 +20,7 @@ export function renderProfiles(container: HTMLElement, onSelect: () => void): vo
 
   const profiles = getProfiles()
 
-  container.append(el('h1', undefined, "Who's training?"))
+  container.append(el('h1', 'profiles-title', "Who's training?"))
 
   // --- List of existing profiles ---
   if (profiles.length === 0) {
@@ -29,9 +32,7 @@ export function renderProfiles(container: HTMLElement, onSelect: () => void): vo
     const item = el('li', 'profile-item')
 
     const choose = el('button', 'profile-choose')
-    const avatar = el('span', 'avatar', profile.name.charAt(0).toUpperCase())
-    avatar.style.background = profile.colour
-    choose.append(avatar, el('span', 'profile-name', profile.name))
+    choose.append(renderAvatar(profile, 'large'), el('span', 'profile-name', profile.name))
     choose.addEventListener('click', () => {
       setActiveProfileId(profile.id)
       onSelect()
@@ -60,12 +61,18 @@ export function renderProfiles(container: HTMLElement, onSelect: () => void): vo
   const nameInput = el('input')
   nameInput.type = 'text'
   nameInput.placeholder = 'Name'
-  nameInput.maxLength = 30
+  nameInput.maxLength = MAX_PROFILE_NAME_LENGTH
   nameInput.required = true
   nameInput.setAttribute('aria-label', 'Profile name')
+  nameInput.addEventListener('input', () => picker.refresh())
+
+  // Optional picture, from the phone camera or a file.
+  let chosenColour = COLOURS[profiles.length % COLOURS.length]
+  const picker = createPhotoPicker({
+    getLook: () => ({ name: nameInput.value, colour: chosenColour }),
+  })
 
   // Pick a colour: the colour after the last-used one, so profiles differ by default.
-  let chosenColour = COLOURS[profiles.length % COLOURS.length]
   const swatches = el('div', 'swatches')
   const swatchButtons: HTMLButtonElement[] = []
   for (const colour of COLOURS) {
@@ -76,6 +83,7 @@ export function renderProfiles(container: HTMLElement, onSelect: () => void): vo
     swatch.addEventListener('click', () => {
       chosenColour = colour
       refreshSwatches()
+      picker.refresh()
     })
     swatchButtons.push(swatch)
     swatches.append(swatch)
@@ -89,17 +97,23 @@ export function renderProfiles(container: HTMLElement, onSelect: () => void): vo
 
   const submit = el('button', 'primary', 'Add profile')
   submit.type = 'submit'
+  const problem = el('p', 'hint')
+  problem.setAttribute('role', 'alert')
 
   form.addEventListener('submit', (event) => {
     event.preventDefault()
     const name = nameInput.value.trim()
     if (!name) return
-    const profile = addProfile(name, chosenColour)
-    setActiveProfileId(profile.id)
-    onSelect()
+    try {
+      const profile = addProfile(name, chosenColour, picker.getPhoto())
+      setActiveProfileId(profile.id)
+      onSelect()
+    } catch {
+      problem.textContent = "Couldn't save the profile (the browser may be out of space)."
+    }
   })
 
-  form.append(nameInput, swatches, submit)
+  form.append(nameInput, el('p', 'hint', 'Picture (optional)'), picker.element, swatches, submit, problem)
   container.append(form)
 
   // Lets you restore a backup even when there are no profiles yet.

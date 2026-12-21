@@ -241,6 +241,17 @@ describe('parseBackup: rejects bad files with a message', () => {
     rejects(parseChanged((b) => { b.profiles[0].colour = '#fff' }))
   })
 
+  it('accepts a profile picture only if it is a small JPEG data URL', () => {
+    const photo = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQ'
+    const ok = parseChanged((b) => { (b.profiles[0] as Record<string, unknown>).photo = photo })
+    expect(typeof ok).toBe('object')
+    if (typeof ok !== 'string') expect(ok.profiles[0].photo).toBe(photo)
+
+    for (const bad of ['https://example.com/x.jpg', 'data:image/svg+xml;base64,AAAA', 'javascript:alert(1)', 5, '']) {
+      rejects(parseChanged((b) => { (b.profiles[0] as Record<string, unknown>).photo = bad }))
+    }
+  })
+
   it('rejects an empty or very long profile name', () => {
     rejects(parseChanged((b) => { b.profiles[0].name = '   ' }))
     rejects(parseChanged((b) => { b.profiles[0].name = 'x'.repeat(31) }))

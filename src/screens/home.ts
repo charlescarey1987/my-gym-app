@@ -8,6 +8,7 @@ import { daysTrained, personalBests, type PersonalBest } from '../stats.ts'
 import { getEntries, getExercises } from '../storage.ts'
 import type { Profile } from '../types.ts'
 import { formatDistance, formatPaceWithUnit, formatWeight, unitsOf, type Units } from '../units.ts'
+import { renderAvatar } from './avatar.ts'
 import { renderBackupCard } from './backup.ts'
 import { renderSettingsCard } from './settings.ts'
 
@@ -46,7 +47,9 @@ export function renderHome(
   onSwitchProfile: () => void,
   onDataChanged: () => void,
 ): void {
-  container.append(el('h1', undefined, `Hi, ${profile.name}!`))
+  const heading = el('div', 'home-heading')
+  heading.append(renderAvatar(profile, 'medium'), el('h1', undefined, `Hi, ${profile.name}!`))
+  container.append(heading)
 
   const entries = getEntries(profile.id) // newest first
   const units = unitsOf(profile)
@@ -83,4 +86,8 @@ export function renderHome(
 
   renderSettingsCard(container, profile, onDataChanged)
   renderBackupCard(container, onDataChanged)
+
+  const settingsButton = el('button', 'switch', '⚙️ Settings')
+  settingsButton.addEventListener('click', () => navigate('settings'))
+  container.append(settingsButton)
 }

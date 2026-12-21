@@ -11,6 +11,7 @@ export interface Profile {
   id: string
   name: string
   colour: string // e.g. '#4f8cff', used to tell profiles apart visually
+  photo?: string // small JPEG data URL (see photo.ts); missing means show the initial
   weightUnit?: WeightUnit // missing means kg
   distanceUnit?: DistanceUnit // missing means km
 }
