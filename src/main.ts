@@ -6,7 +6,8 @@ import { renderExercises } from './screens/exercises.ts'
 import { renderHistory } from './screens/history.ts'
 import { renderHome } from './screens/home.ts'
 import { renderSignIn } from './screens/sign-in.ts'
-import { getAuthState, initAuth } from './auth.ts'
+import { getAuthState, initAuth, isRecovering } from './auth.ts'
+import { renderNewPassword } from './screens/new-password.ts'
 import { renderSyncChoice } from './screens/sync-choice.ts'
 import { getSyncStatus, onSyncStatus, startSync, syncNow } from './sync.ts'
 import { renderLog } from './screens/log.ts'
@@ -24,6 +25,14 @@ const app = document.querySelector<HTMLDivElement>('#app')!
 // Draws the whole app. Runs on start, and again whenever the profile or
 // screen changes.
 function render(): void {
+  // Came from a "reset your password" email: choose a new password first.
+  if (isRecovering()) {
+    const gate = el('main')
+    app.replaceChildren(gate)
+    renderNewPassword(gate)
+    return
+  }
+
   // Online sync set up but nobody signed in: show the sign-in screen first.
   const auth = getAuthState()
   if (auth !== 'signed-in') {
