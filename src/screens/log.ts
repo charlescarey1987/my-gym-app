@@ -20,6 +20,11 @@ export function renderLog(container: HTMLElement, profile: Profile, preselectId:
   renderTemplateStarters(container, profile)
 
   const exercises = getExercises()
+  if (exercises.length === 0) {
+    // Possible now that every exercise can be deleted.
+    container.append(el('p', 'hint', 'You have no exercises. Add one on the Exercises tab to start logging.'))
+    return
+  }
   const units = unitsOf(profile)
   const form = el('form', 'card flush')
   form.noValidate = true // we show our own friendly error messages instead

@@ -202,6 +202,14 @@ export function renderProgress(
       points: inWeight(volumeByDay(weights)),
       colour: profile.colour,
     })
+    // The same chart on every Weights page: everything lifted that day, across
+    // ALL weight exercises (weight x reps x sets, added up).
+    addChart(chartArea, {
+      title: 'Total weight lifted per day (all weight exercises)',
+      unit: units.weight,
+      points: inWeight(volumeByDay(onlyWeights(allEntries))),
+      colour: profile.colour,
+    })
   } else {
     const cardio = onlyCardio(entries)
     const longest = Math.max(...cardio.map((e) => e.distanceKm))

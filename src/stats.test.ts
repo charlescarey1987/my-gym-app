@@ -49,6 +49,17 @@ describe('weights stats', () => {
     ])
   })
 
+  it('combines different weight exercises on the same day, ignoring cardio and body weight', () => {
+    const bench = { ...weights('2026-12-01', 60, 8, 3), exerciseId: 'bench' } // 1440
+    const squat = { ...weights('2026-12-01', 100, 5, 5), exerciseId: 'squat' } // 2500
+    const later = { ...weights('2026-12-03', 40, 10, 2), exerciseId: 'row' } // 800
+    const mixed = [bench, cardio('2026-12-01', 5, 30), squat, later]
+    expect(volumeByDay(onlyWeights(mixed))).toEqual([
+      { date: '2026-12-01', value: 3940 },
+      { date: '2026-12-03', value: 800 },
+    ])
+  })
+
   it('a bodyweight exercise (0 kg) has 0 volume rather than an error', () => {
     expect(volumeByDay([weights('2026-12-01', 0, 10, 3)])).toEqual([{ date: '2026-12-01', value: 0 }])
   })

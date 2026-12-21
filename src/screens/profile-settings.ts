@@ -3,8 +3,12 @@
 
 import { el } from '../dom.ts'
 import { navigate } from '../router.ts'
-import { getProfiles, MAX_PROFILE_NAME_LENGTH, updateProfile } from '../storage.ts'
+import { deleteProfile, getProfiles, MAX_PROFILE_NAME_LENGTH, updateProfile } from '../storage.ts'
 import type { Profile } from '../types.ts'
+import { renderDeleteCard } from './delete-card.ts'
+import { renderUnitsCard } from './settings.ts'
+import { renderPrivacyCard } from './privacy-card.ts'
+import { renderSyncCard } from './sync-card.ts'
 import { createPhotoPicker } from './photo-picker.ts'
 
 export function renderProfileSettings(container: HTMLElement, profile: Profile): void {
@@ -65,4 +69,19 @@ export function renderProfileSettings(container: HTMLElement, profile: Profile):
   pictureCard.append(picker.element)
 
   container.append(nameCard, pictureCard)
+  renderUnitsCard(container, profile)
+  renderPrivacyCard(container, profile)
+  renderSyncCard(container)
+
+  // --- Delete (two steps: the button, then a warning to confirm) ---
+  renderDeleteCard(container, {
+    title: 'Delete profile',
+    hint: 'Removes this profile and everything saved for it.',
+    buttonLabel: 'Delete profile',
+    warning: 'Are you sure you want to Delete your profile. This will remove all related data',
+    onConfirm: () => {
+      navigate('home') // so the next profile chosen doesn't land on Settings
+      deleteProfile(profile.id) // also removes their workouts and templates
+    },
+  })
 }

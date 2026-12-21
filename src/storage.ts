@@ -1,4 +1,4 @@
-// The ONLY file that reads or writes saved data.
+﻿// The ONLY file that reads or writes saved data.
 // Right now it saves to the browser's localStorage. Later we can swap the
 // inside of these functions for an online database without touching any screens.
 
@@ -13,6 +13,11 @@ const KEYS = {
   activeProfile: 'gym.activeProfileId',
   restSeconds: 'gym.restSeconds',
   templates: 'gym.templates',
+  seededStarters: 'gym.seededStarters',
+  // Online sync bookkeeping (see the "Online sync" section below).
+  outbox: 'gym.outbox',
+  syncCursor: 'gym.syncCursor',
+  syncUser: 'gym.syncUser',
 } as const
 
 // --- Small helpers (private to this file) ---
@@ -30,8 +35,44 @@ function load<T>(key: string): T[] {
   }
 }
 
-function save<T>(key: string, items: T[]): void {
+// The four lists that are copied to the online database, by their storage key.
+export type SyncTable = 'profiles' | 'exercises' | 'entries' | 'templates'
+export const SYNC_TABLES: SyncTable[] = ['profiles', 'exercises', 'entries', 'templates']
+const TABLE_OF_KEY: Record<string, SyncTable> = {
+  [KEYS.profiles]: 'profiles',
+  [KEYS.exercises]: 'exercises',
+  [KEYS.entries]: 'entries',
+  [KEYS.templates]: 'templates',
+}
+const KEY_OF_TABLE: Record<SyncTable, string> = {
+  profiles: KEYS.profiles,
+  exercises: KEYS.exercises,
+  entries: KEYS.entries,
+  templates: KEYS.templates,
+}
+
+// Saves a list WITHOUT noting it for upload. Used for changes that came FROM
+// the online database (so they aren't sent straight back).
+function saveQuiet<T>(key: string, items: T[]): void {
   localStorage.setItem(key, JSON.stringify(items))
+}
+
+// Saves a list. For the four synced lists, every row that was added, changed or
+// removed compared with what was saved before is noted in the outbox, so every
+// function below (add, edit, delete, cascades, restore) is synced automatically.
+function save<T>(key: string, items: T[]): void {
+  const table = TABLE_OF_KEY[key]
+  if (!table) {
+    saveQuiet(key, items)
+    return
+  }
+  const before = load<{ id: string }>(key)
+  saveQuiet(key, items)
+  const changes = diffRows(before, items as unknown as { id: string }[])
+  if (changes.length > 0) {
+    noteChanges(table, changes)
+    announceLocalChange()
+  }
 }
 
 function newId(): string {
@@ -51,6 +92,10 @@ const STARTER_EXERCISES: { name: string; type: ExerciseType }[] = [
   { name: 'Pull-ups', type: 'bodyweight' },
   { name: 'Sit-ups', type: 'bodyweight' },
 ]
+
+function starterKey(starter: { name: string; type: ExerciseType }): string {
+  return `${starter.type}:${starter.name}`
+}
 
 // --- Settings (kept on this device only, not part of backups) ---
 
@@ -87,7 +132,7 @@ export function getAllData(): BackupData {
 // If saving fails part-way (e.g. the browser is out of space), the old data is
 // put back so you never end up with half a backup.
 export function replaceAllData(data: BackupData): void {
-  const keys = [KEYS.profiles, KEYS.exercises, KEYS.entries, KEYS.templates]
+  const keys = [KEYS.profiles, KEYS.exercises, KEYS.entries, KEYS.templates, KEYS.outbox]
   const previous = keys.map((key) => localStorage.getItem(key))
   try {
     save(KEYS.profiles, data.profiles)
@@ -95,10 +140,15 @@ export function replaceAllData(data: BackupData): void {
     save(KEYS.entries, data.entries)
     save(KEYS.templates, data.templates)
   } catch (error) {
+    // Put each one back on its own: if one can't be restored, the others still are.
     keys.forEach((key, i) => {
       const old = previous[i]
-      if (old === null) localStorage.removeItem(key)
-      else localStorage.setItem(key, old)
+      try {
+        if (old === null) localStorage.removeItem(key)
+        else localStorage.setItem(key, old)
+      } catch {
+        // keep going with the rest
+      }
     })
     throw error
   }
@@ -171,6 +221,40 @@ export function setProfileUnits(profileId: string, units: Units): void {
   )
 }
 
+// Turn sharing on or off. Off means other profiles can't view this one's
+// workouts. (Missing means on, so we only store the 'off' case.)
+export function setProfileShared(profileId: string, shared: boolean): void {
+  save(
+    KEYS.profiles,
+    getProfiles().map((p) => {
+      if (p.id !== profileId) return p
+      const next: Profile = { ...p }
+      if (shared) delete next.shared
+      else next.shared = false
+      return next
+    }),
+  )
+}
+
+// Set (or, with null, remove) a profile's PIN. Pass the hash from pin.ts.
+export function setProfilePin(profileId: string, pin: { pinHash: string; pinSalt: string } | null): void {
+  save(
+    KEYS.profiles,
+    getProfiles().map((p) => {
+      if (p.id !== profileId) return p
+      const next: Profile = { ...p }
+      if (pin) {
+        next.pinHash = pin.pinHash
+        next.pinSalt = pin.pinSalt
+      } else {
+        delete next.pinHash
+        delete next.pinSalt
+      }
+      return next
+    }),
+  )
+}
+
 // The profile currently selected on this device (remembered between visits).
 // Returns null if none is selected, or if the selected one no longer exists.
 export function getActiveProfileId(): string | null {
@@ -185,48 +269,53 @@ export function setActiveProfileId(profileId: string | null): void {
 
 // --- Exercises ---
 
-// Exercises are shared by everyone on the device. On first run, the starter
-// exercises are created and saved. If a later version of the app adds new
-// starter exercises, they are added too. That is safe because built-in
-// exercises can never be deleted or renamed, so a missing one always means the
-// data was saved before it existed.
+// Exercises are shared by everyone on the device. The first time the app runs
+// (and whenever a later version adds new starter exercises) the starters are
+// created. Each starter is only ever added ONCE: the device remembers which
+// ones it has already added, so if you rename or delete a built-in exercise it
+// does not come back.
 export function getExercises(): Exercise[] {
   const saved = load<Exercise>(KEYS.exercises)
 
-  const missing = STARTER_EXERCISES.filter(
+  const seeded = new Set(load<string>(KEYS.seededStarters))
+  const unseen = STARTER_EXERCISES.filter((s) => !seeded.has(starterKey(s)))
+  if (unseen.length === 0) return saved
+
+  // Skip any that are already there (data saved before we kept this list).
+  const missing = unseen.filter(
     (starter) => !saved.some((e) => !e.isCustom && e.name === starter.name && e.type === starter.type),
   )
-  if (missing.length === 0) return saved
-
   const all: Exercise[] = [
     ...saved,
     ...missing.map((e) => ({ id: newId(), name: e.name, type: e.type, isCustom: false })),
   ]
-  save(KEYS.exercises, all)
+  // Quiet: starters are made on every device, so they are not uploaded as changes
+  // (online sync reconciles them with the household's copies instead).
+  if (missing.length > 0) saveQuiet(KEYS.exercises, all)
+  save(KEYS.seededStarters, STARTER_EXERCISES.map(starterKey))
   return all
 }
-
 export function addExercise(name: string, type: ExerciseType): Exercise {
   const exercise: Exercise = { id: newId(), name: name.trim(), type, isCustom: true }
   save(KEYS.exercises, [...getExercises(), exercise])
   return exercise
 }
 
-// Rename a custom exercise. (The type can't change, because existing entries
+// Rename an exercise. (The type can't change, because existing entries
 // have already been logged with that type's fields.)
 export function renameExercise(exerciseId: string, newName: string): void {
   save(
     KEYS.exercises,
     getExercises().map((e) =>
-      e.id === exerciseId && e.isCustom ? { ...e, name: newName.trim() } : e,
+      e.id === exerciseId ? { ...e, name: newName.trim() } : e,
     ),
   )
 }
 
-// Only custom exercises can be removed. Their logged entries are removed too.
+// Remove an exercise (built-in or your own). Everything logged with it is removed too.
 export function deleteExercise(exerciseId: string): void {
   const target = getExercises().find((e) => e.id === exerciseId)
-  if (!target || !target.isCustom) return
+  if (!target) return
   save(
     KEYS.exercises,
     getExercises().filter((e) => e.id !== exerciseId),
@@ -315,5 +404,217 @@ export function deleteEntry(entryId: string): void {
   save(
     KEYS.entries,
     load<Entry>(KEYS.entries).filter((e) => e.id !== entryId),
+  )
+}
+
+// --- Online sync (used by sync.ts; nothing else should call these) ---
+//
+// The browser copy stays the working copy. Each change is also noted in the
+// "outbox"; sync.ts uploads the outbox when it can, and downloads changes made
+// on other devices. Deleted rows are sent as "deleted" markers, not erased.
+
+export interface PendingChange {
+  table: SyncTable
+  id: string
+  op: 'upsert' | 'delete'
+  n: number // bumps on every new change to the same row, so we never clear a newer one
+  row?: unknown // for a delete: the row as it was, so a deleted marker can be written even if the server never saw it
+}
+
+type Outbox = Record<string, { op: 'upsert' | 'delete'; n: number; row?: unknown }>
+
+function loadOutbox(): Outbox {
+  const raw = localStorage.getItem(KEYS.outbox)
+  if (!raw) return {}
+  try {
+    const parsed: unknown = JSON.parse(raw)
+    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? (parsed as Outbox) : {}
+  } catch {
+    return {}
+  }
+}
+
+const outboxKey = (table: SyncTable, id: string): string => `${table}:${id}`
+
+// JSON with sorted keys, so two copies of a row compare equal whatever order
+// their fields were written in.
+export function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`
+  if (typeof value === 'object' && value !== null) {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableStringify(v)}`).join(',')}}`
+  }
+  return JSON.stringify(value)
+}
+
+// Which rows were added or changed (upsert) or removed (delete).
+type RowChange = { id: string; op: 'upsert' | 'delete'; row?: unknown }
+
+function diffRows(before: { id: string }[], after: { id: string }[]): RowChange[] {
+  const old = new Map(before.map((r) => [r.id, stableStringify(r)]))
+  const changes: RowChange[] = []
+  const seen = new Set<string>()
+  for (const row of after) {
+    seen.add(row.id)
+    if (old.get(row.id) !== stableStringify(row)) changes.push({ id: row.id, op: 'upsert' })
+  }
+  for (const row of before) if (!seen.has(row.id)) changes.push({ id: row.id, op: 'delete', row })
+  return changes
+}
+
+function noteChanges(table: SyncTable, changes: RowChange[]): void {
+  const outbox = loadOutbox()
+  for (const { id, op, row } of changes) {
+    const key = outboxKey(table, id)
+    outbox[key] = { op, n: (outbox[key]?.n ?? 0) + 1, ...(op === 'delete' ? { row } : {}) }
+  }
+  localStorage.setItem(KEYS.outbox, JSON.stringify(outbox))
+}
+
+// Lets sync.ts hear that something changed here, so it can upload soon.
+const localChangeListeners = new Set<() => void>()
+export function onLocalChange(listener: () => void): () => void {
+  localChangeListeners.add(listener)
+  return () => localChangeListeners.delete(listener)
+}
+function announceLocalChange(): void {
+  for (const listener of localChangeListeners) listener()
+}
+
+export function getPendingChanges(): PendingChange[] {
+  return Object.entries(loadOutbox()).map(([key, value]) => {
+    const [table, id] = key.split(':') as [SyncTable, string]
+    return { table, id, op: value.op, n: value.n, row: value.row }
+  })
+}
+
+// Forget changes that were uploaded. A change that was edited again while the
+// upload was running has a newer `n` and stays queued.
+export function clearPendingChanges(done: PendingChange[]): void {
+  const outbox = loadOutbox()
+  for (const change of done) {
+    const key = outboxKey(change.table, change.id)
+    if (outbox[key]?.n === change.n) delete outbox[key]
+  }
+  localStorage.setItem(KEYS.outbox, JSON.stringify(outbox))
+}
+
+export function getLocalRows(table: SyncTable): { id: string }[] {
+  return load<{ id: string }>(KEY_OF_TABLE[table])
+}
+
+// Note every given row (by id) for upload, e.g. the first time a device syncs.
+export function queueUpserts(table: SyncTable, ids: string[]): void {
+  if (ids.length === 0) return
+  noteChanges(table, ids.map((id) => ({ id, op: 'upsert' as const })))
+}
+
+// Apply rows downloaded from the online database. A row you changed here that
+// hasn't been uploaded yet is left alone (your change wins and gets uploaded).
+// Returns true if anything on this device changed.
+export function applyRemoteChanges(
+  table: SyncTable,
+  upserts: { id: string }[],
+  deletedIds: string[],
+): boolean {
+  const key = KEY_OF_TABLE[table]
+  const outbox = loadOutbox()
+  const rows = new Map(load<{ id: string }>(key).map((r) => [r.id, r]))
+  let changed = false
+  for (const row of upserts) {
+    if (outbox[outboxKey(table, row.id)]) continue
+    const existing = rows.get(row.id)
+    if (!existing || stableStringify(existing) !== stableStringify(row)) {
+      rows.set(row.id, row)
+      changed = true
+    }
+  }
+  for (const id of deletedIds) {
+    if (outbox[outboxKey(table, id)]) continue
+    if (rows.delete(id)) changed = true
+  }
+  if (changed) saveQuiet(key, [...rows.values()])
+  return changed
+}
+
+// Does this device hold anything the user created (so a first sync must ask)?
+export function hasLocalData(): boolean {
+  return (
+    load(KEYS.profiles).length > 0 ||
+    load(KEYS.entries).length > 0 ||
+    load(KEYS.templates).length > 0 ||
+    load<Exercise>(KEYS.exercises).some((e) => e.isCustom)
+  )
+}
+
+// Remove everything on this device and forget the sync position (the data
+// stays safe in the online database).
+export function wipeLocalData(): void {
+  for (const key of [
+    KEYS.profiles,
+    KEYS.exercises,
+    KEYS.entries,
+    KEYS.templates,
+    KEYS.outbox,
+    KEYS.syncCursor,
+    KEYS.activeProfile,
+  ]) {
+    localStorage.removeItem(key)
+  }
+}
+
+export function getSyncCursor(): string | null {
+  return localStorage.getItem(KEYS.syncCursor)
+}
+export function setSyncCursor(cursor: string): void {
+  localStorage.setItem(KEYS.syncCursor, cursor)
+}
+export function getSyncUser(): string | null {
+  return localStorage.getItem(KEYS.syncUser)
+}
+export function setSyncUser(userId: string): void {
+  localStorage.setItem(KEYS.syncUser, userId)
+}
+
+// The built-in starter exercises are created separately on every device, so a
+// device's copy has different ids from the household's. On a device's first
+// sync, swap each local starter for the household's matching one (same name and
+// type): entries and templates are re-pointed, and a starter that was deleted
+// elsewhere is dropped here too. Nothing is queued: the household already has
+// these rows.
+export function reconcileStarters(
+  remote: { id: string; name: string; type: ExerciseType; isCustom: boolean; deleted: boolean }[],
+): void {
+  const exercises = load<Exercise>(KEYS.exercises)
+  const remoteIds = new Set(remote.map((r) => r.id))
+  const swap = new Map<string, string | null>() // local id -> remote id (null = delete)
+  for (const local of exercises) {
+    if (local.isCustom || remoteIds.has(local.id)) continue
+    const match = remote.find((r) => !r.isCustom && r.name === local.name && r.type === local.type)
+    if (match) swap.set(local.id, match.deleted ? null : match.id)
+  }
+  if (swap.size === 0) return
+
+  const entries = load<Entry>(KEYS.entries)
+  // A starter deleted elsewhere is only dropped if nothing here uses it.
+  for (const [localId, target] of [...swap]) {
+    if (target === null && entries.some((e) => e.exerciseId === localId)) swap.delete(localId)
+  }
+  saveQuiet(
+    KEYS.exercises,
+    exercises.filter((e) => !(swap.has(e.id) && swap.get(e.id) !== undefined)),
+  )
+  saveQuiet(
+    KEYS.entries,
+    entries.map((e) => (swap.get(e.exerciseId) ? { ...e, exerciseId: swap.get(e.exerciseId)! } : e)),
+  )
+  saveQuiet(
+    KEYS.templates,
+    load<Template>(KEYS.templates).map((t) => ({
+      ...t,
+      exerciseIds: [...new Set(t.exerciseIds.map((id) => swap.get(id) ?? id))],
+    })),
   )
 }

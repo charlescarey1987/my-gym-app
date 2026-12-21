@@ -1,14 +1,22 @@
 import './style.css'
 import { el } from './dom.ts'
 import { getRoute, navigate, onRouteChange, ROUTES } from './router.ts'
+import { renderExerciseSettings } from './screens/exercise-settings.ts'
 import { renderExercises } from './screens/exercises.ts'
 import { renderHistory } from './screens/history.ts'
 import { renderHome } from './screens/home.ts'
+import { renderSignIn } from './screens/sign-in.ts'
+import { getAuthState, initAuth } from './auth.ts'
+import { renderSyncChoice } from './screens/sync-choice.ts'
+import { getSyncStatus, onSyncStatus, startSync, syncNow } from './sync.ts'
 import { renderLog } from './screens/log.ts'
 import { renderProfiles } from './screens/profiles.ts'
 import { renderProfileSettings } from './screens/profile-settings.ts'
 import { renderProgress } from './screens/progress.ts'
 import { renderWorkout } from './screens/workout.ts'
+import { renderPinGate } from './screens/pin-gate.ts'
+import { renderViewProfile } from './screens/view-profile.ts'
+import { needsPin } from './pin.ts'
 import { getActiveProfileId, getProfiles, setActiveProfileId } from './storage.ts'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
@@ -16,6 +24,23 @@ const app = document.querySelector<HTMLDivElement>('#app')!
 // Draws the whole app. Runs on start, and again whenever the profile or
 // screen changes.
 function render(): void {
+  // Online sync set up but nobody signed in: show the sign-in screen first.
+  const auth = getAuthState()
+  if (auth !== 'signed-in') {
+    const gate = el('main')
+    app.replaceChildren(gate)
+    if (auth === 'signed-out') renderSignIn(gate)
+    return
+  }
+
+  // First sync on a device that already has data: ask what to do with it.
+  if (getSyncStatus().state === 'choose') {
+    const gate = el('main')
+    app.replaceChildren(gate)
+    renderSyncChoice(gate)
+    return
+  }
+
   const activeId = getActiveProfileId()
   const profile = getProfiles().find((p) => p.id === activeId)
 
@@ -25,6 +50,15 @@ function render(): void {
   // No profile chosen yet: show the profile picker (no tab bar).
   if (!profile) {
     renderProfiles(main, render)
+    return
+  }
+
+  // A profile with a PIN stays locked until the PIN is typed (once per session).
+  if (needsPin(profile)) {
+    renderPinGate(main, profile, render, () => {
+      setActiveProfileId(null)
+      render()
+    })
     return
   }
 
@@ -55,6 +89,12 @@ function render(): void {
     case 'settings':
       renderProfileSettings(main, profile)
       break
+    case 'exercise-settings':
+      renderExerciseSettings(main, param)
+      break
+    case 'view':
+      renderViewProfile(main, profile, param)
+      break
     case 'history':
       renderHistory(main, profile)
       break
@@ -66,8 +106,9 @@ function render(): void {
   // Bottom tab bar
   const nav = el('nav', 'tabs')
   nav.setAttribute('aria-label', 'Main')
-  // A workout counts as part of Log; Settings counts as part of Home.
-  const activeTab = route === 'workout' ? 'log' : route === 'settings' ? 'home' : route
+  // A workout counts as part of Log; Settings as part of Home; an exercise's settings as part of Exercises.
+  const activeTab =
+    route === 'workout' ? 'log' : route === 'settings' || route === 'view' ? 'home' : route === 'exercise-settings' ? 'exercises' : route
   for (const item of ROUTES) {
     const tab = el('button', 'tab')
     tab.append(el('span', 'tab-icon', item.icon), el('span', undefined, item.label))
@@ -81,5 +122,28 @@ function render(): void {
   app.append(nav)
 }
 
+// Changes that arrive from another device redraw the screen, unless you are in
+// the middle of typing (that would wipe what you typed); the next screen change
+// shows them instead.
+function renderUnlessTyping(): void {
+  const active = document.activeElement
+  if (active && app.contains(active) && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return
+  render()
+}
+
+let wasChoosing = false
+onSyncStatus(() => {
+  const choosing = getSyncStatus().state === 'choose'
+  if (choosing !== wasChoosing) {
+    wasChoosing = choosing
+    render()
+  }
+})
+
+initAuth(() => {
+  render()
+  void syncNow() // just signed in (or out): sync, or find there is nothing to sync
+})
 onRouteChange(render)
 render()
+startSync(renderUnlessTyping)

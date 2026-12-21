@@ -1,12 +1,12 @@
 ﻿// The "Who's training?" screen: pick a profile, add one, or delete one.
 
 import { el } from '../dom.ts'
+import { navigate } from '../router.ts'
 import { renderAvatar } from './avatar.ts'
 import { renderBackupCard } from './backup.ts'
 import { createPhotoPicker } from './photo-picker.ts'
 import {
   addProfile,
-  deleteProfile,
   getProfiles,
   MAX_PROFILE_NAME_LENGTH,
   setActiveProfileId,
@@ -38,18 +38,16 @@ export function renderProfiles(container: HTMLElement, onSelect: () => void): vo
       onSelect()
     })
 
-    const remove = el('button', 'profile-delete', 'Delete')
-    remove.setAttribute('aria-label', `Delete profile ${profile.name}`)
-    remove.addEventListener('click', () => {
-      const ok = confirm(
-        `Delete "${profile.name}" and all of their workouts? This cannot be undone.`,
-      )
-      if (!ok) return
-      deleteProfile(profile.id)
-      renderProfiles(container, onSelect)
+    // The cog opens this profile's Settings (name, picture, delete).
+    const cog = el('button', 'profile-cog', '⚙️')
+    cog.setAttribute('aria-label', `Settings for ${profile.name}`)
+    cog.addEventListener('click', () => {
+      setActiveProfileId(profile.id)
+      navigate('settings')
+      onSelect() // redraw (needed if the address was already #settings)
     })
 
-    item.append(choose, remove)
+    item.append(choose, cog)
     list.append(item)
   }
   container.append(list)

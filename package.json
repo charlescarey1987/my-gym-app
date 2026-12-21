@@ -16,6 +16,7 @@
     "vitest": "^3.2.7"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
     "chart.js": "^4.6.3"
   }
 }

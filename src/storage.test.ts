@@ -71,23 +71,38 @@ describe('exercises', () => {
     expect(getExercises().some((e) => e.id === swim.id)).toBe(true)
   })
 
-  it('renameExercise renames custom exercises but not built-in ones', () => {
+  it('renameExercise renames custom and built-in exercises, and a rename sticks', () => {
     const custom = addExercise('Swiming', 'cardio')
     const builtIn = getExercises().find((e) => e.name === 'Running')!
     renameExercise(custom.id, 'Swimming')
     renameExercise(builtIn.id, 'Jogging')
     const names = getExercises().map((e) => e.name)
     expect(names).toContain('Swimming')
-    expect(names).toContain('Running')
-    expect(names).not.toContain('Jogging')
+    expect(names).toContain('Jogging')
+    expect(names).not.toContain('Running') // the starter is not re-added
+    expect(getExercises()).toHaveLength(10)
   })
 
-  it('deleteExercise ignores built-in exercises', () => {
-    const builtIn = getExercises()[0]
-    deleteExercise(builtIn.id)
-    expect(getExercises()).toHaveLength(9)
+  it('deleteExercise removes a built-in exercise, its entries and its place in templates, for good', () => {
+    const profile = addProfile('Sam', '#4f8cff')
+    const running = getExercises().find((e) => e.name === 'Running')!
+    const squat = getExercises().find((e) => e.name === 'Squat')!
+    logWeights(profile.id, squat.id, '2026-12-01')
+    addEntry({ type: 'cardio', profileId: profile.id, exerciseId: running.id, date: '2026-12-01', distanceKm: 5, durationMin: 30, difficulty: 5 })
+    addTemplate(profile.id, 'Mixed', [running.id, squat.id])
+
+    deleteExercise(running.id)
+
+    expect(getExercises()).toHaveLength(8)
+    expect(getExercises().some((e) => e.name === 'Running')).toBe(false) // does not come back
+    expect(getEntries(profile.id).map((e) => e.exerciseId)).toEqual([squat.id])
+    expect(getTemplates(profile.id)[0].exerciseIds).toEqual([squat.id])
   })
 
+  it('deleting every exercise leaves an empty list', () => {
+    for (const e of getExercises()) deleteExercise(e.id)
+    expect(getExercises()).toEqual([])
+  })
   it("adds the new built-in body weight exercises to data saved before that type existed", () => {
     // What an older version saved: only the original six built-ins, plus one custom exercise.
     const old = [

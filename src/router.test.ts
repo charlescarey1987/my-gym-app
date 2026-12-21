@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+﻿import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getRoute, navigate } from './router.ts'
 
 // The router reads and writes the page address, so we give it a stand-in.
@@ -26,6 +26,11 @@ describe('getRoute', () => {
   it('knows the settings screen, which is not a tab', () => {
     fakeLocation.hash = '#settings'
     expect(getRoute()).toEqual({ route: 'settings', param: null })
+  })
+
+  it('knows the exercise settings screen and its id', () => {
+    fakeLocation.hash = '#exercise-settings/abc'
+    expect(getRoute()).toEqual({ route: 'exercise-settings', param: 'abc' })
   })
 
   it('reads the id after a slash on a workout address', () => {

@@ -14,6 +14,7 @@ export function renderHistory(
   container: HTMLElement,
   profile: Profile,
   selectedExerciseId: string = ALL,
+  readOnly = false, // true when looking at someone else's history: no Edit or Delete
 ): void {
   container.replaceChildren()
   container.append(el('h1', undefined, 'History'))
@@ -46,7 +47,7 @@ export function renderHistory(
     filter.append(option)
   }
   filter.value = filterId
-  filter.addEventListener('change', () => renderHistory(container, profile, filter.value))
+  filter.addEventListener('change', () => renderHistory(container, profile, filter.value, readOnly))
   container.append(filter)
 
   // --- The entries ---
@@ -92,7 +93,8 @@ export function renderHistory(
     const actions = el('div', 'entry-actions')
     actions.append(edit, remove)
 
-    item.append(text, actions)
+    item.append(text)
+    if (!readOnly) item.append(actions)
     list.append(item)
   }
   container.append(list)

@@ -164,8 +164,62 @@ textarea {
   font-size: 1.35rem;
 }
 
-.profile-item .profile-delete {
+.profile-cog {
   align-self: stretch;
+  min-width: 56px;
+  font-size: 1.5rem;
+}
+
+/* Two-option switch (Metric / Imperial) */
+.toggle {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid #d0d4de;
+  border-radius: 10px;
+}
+
+.toggle-option {
+  flex: 1;
+  border: none;
+  border-radius: 0;
+  background: #fff;
+  font-weight: 600;
+}
+
+.toggle-option.selected {
+  background: #4f8cff;
+  color: #fff;
+}
+
+button.go {
+  width: 100%;
+  margin-top: 1.5rem;
+  font-size: 1.2rem;
+}
+
+button.cog {
+  min-width: 44px;
+  padding: 0.25rem 0.5rem;
+  font-size: 1.2rem;
+}
+
+.delete-warning {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid #c0392b;
+  border-radius: 10px;
+  background: #fdf1ef;
+}
+
+.delete-warning[hidden] {
+  display: none;
+}
+
+.delete-warning p {
+  margin: 0;
+  font-weight: 600;
 }
 
 .home-heading {

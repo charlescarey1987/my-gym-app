@@ -5,12 +5,11 @@ import { el } from '../dom.ts'
 import { formatDate } from '../format.ts'
 import { navigate } from '../router.ts'
 import { daysTrained, personalBests, type PersonalBest } from '../stats.ts'
-import { getEntries, getExercises } from '../storage.ts'
+import { getEntries, getExercises, getProfiles } from '../storage.ts'
 import type { Profile } from '../types.ts'
 import { formatDistance, formatPaceWithUnit, formatWeight, unitsOf, type Units } from '../units.ts'
 import { renderAvatar } from './avatar.ts'
 import { renderBackupCard } from './backup.ts'
-import { renderSettingsCard } from './settings.ts'
 
 function statTile(label: string, value: string): HTMLElement {
   const tile = el('div', 'stat')
@@ -41,6 +40,34 @@ function renderBest(best: PersonalBest, name: string, units: Units): HTMLLIEleme
   return item
 }
 
+// The summary tiles and personal bests for a profile (also used, read-only,
+// when viewing another profile).
+export function renderSummary(container: HTMLElement, profile: Profile): void {
+  const entries = getEntries(profile.id) // newest first
+  const units = unitsOf(profile)
+  const exercises = getExercises()
+  const nameOf = (id: string): string => exercises.find((e) => e.id === id)?.name ?? 'Unknown exercise'
+
+  if (entries.length === 0) {
+    container.append(el('p', 'hint', 'No workouts yet.'))
+    return
+  }
+  const stats = el('div', 'stats')
+  stats.append(
+    statTile('Days trained this week', String(daysTrained(entries, daysAgo(6)))),
+    statTile('Days trained in total', String(daysTrained(entries))),
+  )
+  container.append(stats)
+
+  const bests = personalBests(entries).sort((a, b) => nameOf(a.exerciseId).localeCompare(nameOf(b.exerciseId)))
+  const bestsCard = el('section', 'card flush')
+  bestsCard.append(el('h2', undefined, 'Personal bests'))
+  const bestList = el('ul', 'pb-list')
+  for (const best of bests) bestList.append(renderBest(best, nameOf(best.exerciseId), units))
+  bestsCard.append(bestList)
+  container.append(bestsCard)
+}
+
 export function renderHome(
   container: HTMLElement,
   profile: Profile,
@@ -52,9 +79,6 @@ export function renderHome(
   container.append(heading)
 
   const entries = getEntries(profile.id) // newest first
-  const units = unitsOf(profile)
-  const exercises = getExercises()
-  const nameOf = (id: string): string => exercises.find((e) => e.id === id)?.name ?? 'Unknown exercise'
 
   if (entries.length === 0) {
     container.append(el('p', 'hint', 'No workouts yet. Log your first one and your summary and personal bests will show up here.'))
@@ -62,29 +86,36 @@ export function renderHome(
     start.addEventListener('click', () => navigate('log'))
     container.append(start)
   } else {
-    // --- Summary tiles ---
-    const stats = el('div', 'stats')
-    stats.append(
-      statTile('Days trained this week', String(daysTrained(entries, daysAgo(6)))),
-      statTile('Days trained in total', String(daysTrained(entries))),
-    )
-    container.append(stats)
+    renderSummary(container, profile)
 
-    // --- Personal bests ---
-    const bests = personalBests(entries).sort((a, b) => nameOf(a.exerciseId).localeCompare(nameOf(b.exerciseId)))
-    const bestsCard = el('section', 'card flush')
-    bestsCard.append(el('h2', undefined, 'Personal bests'))
-    const bestList = el('ul', 'pb-list')
-    for (const best of bests) bestList.append(renderBest(best, nameOf(best.exerciseId), units))
-    bestsCard.append(bestList)
-    container.append(bestsCard)
+    // --- Straight to logging ---
+    const go = el('button', 'primary go', "Let's Go!")
+    go.addEventListener('click', () => navigate('log'))
+    container.append(go)
+  }
+
+  // Other profiles that have sharing on: tap to look (read-only).
+  const others = getProfiles().filter((p) => p.id !== profile.id && p.shared !== false)
+  if (others.length > 0) {
+    const card = el('section', 'card')
+    card.append(el('h2', undefined, 'Household'), el('p', 'hint', 'Profiles that are shared with you (view only).'))
+    const list = el('ul', 'profile-list')
+    for (const other of others) {
+      const item = el('li', 'profile-item')
+      const view = el('button', 'profile-choose')
+      view.append(renderAvatar(other, 'medium'), el('span', 'profile-name', other.name))
+      view.addEventListener('click', () => navigate('view', other.id))
+      item.append(view)
+      list.append(item)
+    }
+    card.append(list)
+    container.append(card)
   }
 
   const switchButton = el('button', 'switch', 'Switch profile')
   switchButton.addEventListener('click', onSwitchProfile)
   container.append(switchButton)
 
-  renderSettingsCard(container, profile, onDataChanged)
   renderBackupCard(container, onDataChanged)
 
   const settingsButton = el('button', 'switch', '⚙️ Settings')

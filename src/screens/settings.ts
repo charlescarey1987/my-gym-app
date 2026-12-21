@@ -1,36 +1,51 @@
-// The Units card: choose kg or lb, and km or miles, for the current profile.
-// Changing it only changes what's shown and what you type. Saved workouts are
-// always stored in kg and km, so nothing is lost or re-rounded.
+// The Units card: two toggles, Weights and Cardio, each switching between
+// Metric and Imperial for the current profile. Changing it only changes what's
+// shown and what you type. Saved workouts are always stored in kg and km, so
+// nothing is lost or re-rounded.
 
 import { el } from '../dom.ts'
-import { setProfileUnits } from '../storage.ts'
-import type { DistanceUnit, Profile, WeightUnit } from '../types.ts'
+import { getProfiles, setProfileUnits } from '../storage.ts'
+import type { Profile } from '../types.ts'
 import { unitsOf } from '../units.ts'
 
-// A labelled dropdown with the given choices. `onChange` gets the chosen value.
-function choice<T extends string>(
-  label: string,
-  options: { value: T; text: string }[],
-  current: T,
-  onChange: (value: T) => void,
-): HTMLElement {
-  const select = el('select')
-  for (const option of options) {
-    const node = el('option', undefined, option.text)
-    node.value = option.value
-    select.append(node)
-  }
-  select.value = current
-  select.addEventListener('change', () => onChange(select.value as T))
+type System = 'metric' | 'imperial'
 
-  const field = el('label', 'field')
-  field.append(el('span', undefined, label), select)
+// A two-button switch. `current` is the system shown as selected at the start.
+function toggle(label: string, metricText: string, imperialText: string, current: System, onChange: (s: System) => void): HTMLElement {
+  const group = el('div', 'toggle')
+  group.setAttribute('role', 'group')
+  group.setAttribute('aria-label', label)
+
+  const buttons: [System, HTMLButtonElement][] = [
+    ['metric', el('button', 'toggle-option', metricText)],
+    ['imperial', el('button', 'toggle-option', imperialText)],
+  ]
+  function show(selected: System): void {
+    for (const [system, button] of buttons) {
+      button.classList.toggle('selected', system === selected)
+      button.setAttribute('aria-pressed', String(system === selected))
+    }
+  }
+  for (const [system, button] of buttons) {
+    button.type = 'button'
+    button.addEventListener('click', () => {
+      show(system)
+      onChange(system)
+    })
+    group.append(button)
+  }
+  show(current)
+
+  const field = el('div', 'field')
+  field.append(el('span', undefined, label), group)
   return field
 }
 
-// `onChanged` runs after a change so the screen can redraw in the new units.
-export function renderSettingsCard(container: HTMLElement, profile: Profile, onChanged: () => void): void {
-  const units = unitsOf(profile)
+export function renderUnitsCard(container: HTMLElement, profile: Profile): void {
+  // Always read the saved profile, so the two toggles never overwrite each other.
+  const latest = (): Profile => getProfiles().find((p) => p.id === profile.id) ?? profile
+  const units = unitsOf(latest())
+
   const card = el('section', 'card')
   card.append(el('h2', undefined, 'Units'))
   card.append(
@@ -38,30 +53,12 @@ export function renderSettingsCard(container: HTMLElement, profile: Profile, onC
   )
 
   card.append(
-    choice<WeightUnit>(
-      'Weight',
-      [
-        { value: 'kg', text: 'Kilograms (kg)' },
-        { value: 'lb', text: 'Pounds (lb)' },
-      ],
-      units.weight,
-      (weight) => {
-        setProfileUnits(profile.id, { ...units, weight })
-        onChanged()
-      },
-    ),
-    choice<DistanceUnit>(
-      'Distance',
-      [
-        { value: 'km', text: 'Kilometres (km)' },
-        { value: 'mi', text: 'Miles (mi)' },
-      ],
-      units.distance,
-      (distance) => {
-        setProfileUnits(profile.id, { ...units, distance })
-        onChanged()
-      },
-    ),
+    toggle('Weights', 'Metric (kg)', 'Imperial (lb)', units.weight === 'lb' ? 'imperial' : 'metric', (system) => {
+      setProfileUnits(profile.id, { ...unitsOf(latest()), weight: system === 'imperial' ? 'lb' : 'kg' })
+    }),
+    toggle('Cardio', 'Metric (km)', 'Imperial (mi)', units.distance === 'mi' ? 'imperial' : 'metric', (system) => {
+      setProfileUnits(profile.id, { ...unitsOf(latest()), distance: system === 'imperial' ? 'mi' : 'km' })
+    }),
   )
   container.append(card)
 }
