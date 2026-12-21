@@ -18,6 +18,7 @@ import { renderWorkout } from './screens/workout.ts'
 import { renderPinGate } from './screens/pin-gate.ts'
 import { renderViewProfile } from './screens/view-profile.ts'
 import { needsPin } from './pin.ts'
+import { initUpdateBanner } from './update-banner.ts'
 import { getActiveProfileId, getProfiles, setActiveProfileId } from './storage.ts'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
@@ -156,3 +157,4 @@ initAuth(() => {
 onRouteChange(render)
 render()
 startSync(renderUnlessTyping)
+initUpdateBanner()

@@ -197,6 +197,30 @@ textarea {
   text-align: center;
 }
 
+/* "New version available" banner, above the tab bar */
+.update-banner {
+  position: fixed;
+  right: 0.75rem;
+  bottom: calc(5rem + env(safe-area-inset-bottom));
+  left: 0.75rem;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 536px;
+  margin: 0 auto;
+  padding: 0.6rem 0.75rem;
+  border-radius: 12px;
+  background: #1c1e26;
+  color: #fff;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
+}
+
+.update-banner span {
+  flex: 1;
+  font-weight: 600;
+}
+
 button.go {
   width: 100%;
   margin-top: 1.5rem;

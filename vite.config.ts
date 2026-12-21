@@ -7,8 +7,9 @@ export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
   plugins: [
     VitePWA({
-      // The app updates itself quietly the next time it is opened online.
-      registerType: 'autoUpdate',
+      // A new version is downloaded in the background; src/update-banner.ts then
+      // shows an "Update" banner so the person chooses when to switch to it.
+      registerType: 'prompt',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: "Carey's Gym Buddy",
