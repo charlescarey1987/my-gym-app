@@ -32,6 +32,9 @@ jobs:
         env:
           # e.g. /my-gym-app/ - taken from your repository's name
           BASE_PATH: /${{ github.event.repository.name }}/
+          # Online sync settings, stored under repo Settings > Secrets and variables > Actions.
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
