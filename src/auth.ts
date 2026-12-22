@@ -87,7 +87,13 @@ export async function createAccount(
   password: string,
 ): Promise<{ kind: 'signed-in' | 'confirm' | 'error'; message: string | null }> {
   if (!supabase) return { kind: 'error', message: 'Online sync is not set up.' }
-  const { data, error } = await supabase.auth.signUp({ email: emailAddress.trim(), password })
+  const { data, error } = await supabase.auth.signUp({
+    email: emailAddress.trim(),
+    password,
+    // The confirmation link brings the person back to whichever copy of the app
+    // they signed up on (GitHub Pages, Netlify or localhost), not just the Site URL.
+    options: { emailRedirectTo: appAddress() },
+  })
   return interpretSignUp(error?.message ?? null, !!data.session, data.user?.identities?.length)
 }
 
