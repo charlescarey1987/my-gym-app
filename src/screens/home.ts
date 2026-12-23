@@ -2,11 +2,11 @@
 
 import { daysAgo } from '../dates.ts'
 import { el } from '../dom.ts'
-import { formatDate } from '../format.ts'
+import { describeEntry, formatDate } from '../format.ts'
 import { navigate } from '../router.ts'
-import { daysTrained, personalBests, type PersonalBest } from '../stats.ts'
-import { getEntries, getExercises, getProfiles } from '../storage.ts'
-import type { Profile } from '../types.ts'
+import { daysTrained, lastWorkout, personalBests, type PersonalBest } from '../stats.ts'
+import { getEntries, getExercises, getProfiles, getTemplates } from '../storage.ts'
+import type { Entry, Profile } from '../types.ts'
 import { formatDistance, formatPaceWithUnit, formatWeight, unitsOf, type Units } from '../units.ts'
 import { renderAvatar } from './avatar.ts'
 import { renderBackupCard } from './backup.ts'
@@ -42,8 +42,8 @@ function renderBest(best: PersonalBest, name: string, units: Units): HTMLLIEleme
 }
 
 // The summary tiles and personal bests for a profile (also used, read-only,
-// when viewing another profile).
-export function renderSummary(container: HTMLElement, profile: Profile): void {
+// when viewing another profile). `between` is shown between the two, if given.
+export function renderSummary(container: HTMLElement, profile: Profile, between?: HTMLElement): void {
   const entries = getEntries(profile.id) // newest first
   const units = unitsOf(profile)
   const exercises = getExercises()
@@ -59,6 +59,7 @@ export function renderSummary(container: HTMLElement, profile: Profile): void {
     statTile('Days trained in total', String(daysTrained(entries))),
   )
   container.append(stats)
+  if (between) container.append(between)
 
   const bests = personalBests(entries).sort((a, b) => nameOf(a.exerciseId).localeCompare(nameOf(b.exerciseId)))
   const bestsCard = el('section', 'card flush')
@@ -69,10 +70,42 @@ export function renderSummary(container: HTMLElement, profile: Profile): void {
   container.append(bestsCard)
 }
 
+// "Last Pump": every exercise done on the most recent workout date.
+function renderLastPump(container: HTMLElement, profile: Profile, entries: Entry[]): void {
+  const last = lastWorkout(entries)
+  if (!last) return
+  const units = unitsOf(profile)
+  const exercises = getExercises()
+
+  const card = el('section', 'card')
+  card.append(el('h2', undefined, 'Last Pump'), el('p', 'hint', formatDate(last.date)))
+  const list = el('ul', 'pb-list')
+  for (const group of last.exercises) {
+    const item = el('li')
+    const name = exercises.find((e) => e.id === group[0].exerciseId)?.name ?? 'Unknown exercise'
+    item.append(el('div', 'pb-name', name))
+    for (const entry of group) item.append(el('div', 'history-details', describeEntry(entry, units)))
+    list.append(item)
+  }
+  card.append(list)
+  container.append(card)
+}
+
+// The main button, then a matching "Begin ..." button for each template.
+function beginButtons(main: HTMLButtonElement, profile: Profile): HTMLElement {
+  const buttons = el('div', 'begin-buttons')
+  buttons.append(main)
+  for (const template of getTemplates(profile.id)) {
+    const begin = el('button', 'primary go', `Begin "${template.name}"`)
+    begin.addEventListener('click', () => navigate('workout', template.id))
+    buttons.append(begin)
+  }
+  return buttons
+}
+
 export function renderHome(
   container: HTMLElement,
   profile: Profile,
-  onSwitchProfile: () => void,
   onDataChanged: () => void,
 ): void {
   const heading = el('div', 'home-heading')
@@ -83,16 +116,14 @@ export function renderHome(
 
   if (entries.length === 0) {
     container.append(el('p', 'hint', 'No workouts yet. Log your first one and your summary and personal bests will show up here.'))
-    const start = el('button', 'primary', 'Log your first workout')
-    start.addEventListener('click', () => navigate('log'))
-    container.append(start)
+    const start = el('button', 'primary go', 'Log your first workout')
+    start.addEventListener('click', () => navigate('exercises'))
+    container.append(beginButtons(start, profile))
   } else {
-    renderSummary(container, profile)
-
-    // --- Straight to logging ---
-    const go = el('button', 'primary go', "Let's Go!")
-    go.addEventListener('click', () => navigate('log'))
-    container.append(go)
+    const go = el('button', 'primary go', 'Begin Workout')
+    go.addEventListener('click', () => navigate('exercises'))
+    renderSummary(container, profile, beginButtons(go, profile))
+    renderLastPump(container, profile, entries)
   }
 
   // Other profiles that have sharing on: tap to look (read-only).
@@ -112,10 +143,6 @@ export function renderHome(
     card.append(list)
     container.append(card)
   }
-
-  const switchButton = el('button', 'switch', 'Switch profile')
-  switchButton.addEventListener('click', onSwitchProfile)
-  container.append(switchButton)
 
   renderBackupCard(container, onDataChanged)
 

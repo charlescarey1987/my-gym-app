@@ -25,7 +25,7 @@ export function renderHistory(
   const nameOf = (id: string): string => exercises.find((e) => e.id === id)?.name ?? 'Unknown exercise'
 
   if (allEntries.length === 0) {
-    container.append(el('p', 'hint', 'Nothing logged yet. Head to the Log tab to add your first workout.'))
+    container.append(el('p', 'hint', 'Nothing logged yet. Head to the Exercises tab and tap an exercise to add your first workout.'))
     return
   }
 

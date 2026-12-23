@@ -1,7 +1,7 @@
 // Workout templates: a saved, named list of exercises such as "Push day".
 //   - renderTemplatesSection: create, edit, delete and start templates
 //     (shown on the Exercises tab)
-//   - renderTemplateStarters: quick-start buttons (shown on the Log tab)
+//   - renderTemplateStarters: quick-start buttons (shown on the Log screen)
 
 import { el } from '../dom.ts'
 import { navigate } from '../router.ts'
@@ -46,7 +46,7 @@ export function renderTemplatesSection(
 
     if (templates.length === 0) {
       section.append(
-        el('p', 'hint', 'Save a favourite set of exercises, like "Push day". Then start it from the Log tab and log them all in one go.'),
+        el('p', 'hint', 'Save a favourite set of exercises, like "Push day". Then start it from here and log them all in one go.'),
       )
     }
 

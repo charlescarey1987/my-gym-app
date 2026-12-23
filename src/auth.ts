@@ -7,6 +7,9 @@ export type AuthState = 'loading' | 'signed-out' | 'signed-in'
 
 let state: AuthState = syncConfigured ? 'loading' : 'signed-in' // not configured: local-only mode
 let email: string | null = null
+let userId: string | null = null
+let accountName: string | null = null
+let signedInAt = 0
 // True after someone follows a "reset your password" email link: they are let in
 // only to choose a new password (see the set-new-password screen).
 let recovering = false
@@ -24,6 +27,21 @@ export function getSignedInEmail(): string | null {
   return email
 }
 
+export function getSignedInUserId(): string | null {
+  return userId
+}
+
+// The person's name from Google or Facebook; null for email accounts.
+export function getAccountName(): string | null {
+  return accountName
+}
+
+// When this visit's sign-in was noticed (milliseconds), to tell whether a sync
+// has finished since then.
+export function getSignedInAt(): number {
+  return signedInAt
+}
+
 // Load the saved session (works offline: it is read from this device) and keep
 // watching for sign-in / sign-out. `onChange` redraws the app.
 export function initAuth(onChange: () => void): void {
@@ -37,7 +55,11 @@ export function initAuth(onChange: () => void): void {
     const nextEmail = session?.user.email ?? null
     // Routine events (like a token refresh) change nothing visible: don't redraw.
     if (nextState === state && nextEmail === email && recovering === wasRecovering) return
+    if (nextState === 'signed-in' && state !== 'signed-in') signedInAt = Date.now()
     state = nextState
+    userId = session?.user.id ?? null
+    const name: unknown = session?.user.user_metadata.full_name ?? session?.user.user_metadata.name
+    accountName = typeof name === 'string' ? name : null
     email = nextEmail
     onChange()
   })

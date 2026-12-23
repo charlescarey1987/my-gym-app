@@ -245,8 +245,15 @@ textarea {
 
 button.go {
   width: 100%;
-  margin-top: 1.5rem;
   font-size: 1.2rem;
+  overflow-wrap: anywhere; /* long template names wrap */
+}
+
+.begin-buttons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
 }
 
 button.cog {
@@ -358,6 +365,7 @@ main.has-tabs {
   background: none;
   color: var(--muted);
   font-size: 0.75rem;
+  white-space: nowrap; /* "Stop Watch" stays on one line when bold */
 }
 
 .tab-icon {

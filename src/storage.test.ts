@@ -5,12 +5,14 @@ import {
   addExercise,
   addProfile,
   addTemplate,
+  clearDrafts,
   deleteEntry,
   deleteExercise,
   deleteProfile,
   deleteTemplate,
   getActiveProfileId,
   getAllData,
+  getDraft,
   getEntries,
   getExercises,
   getProfiles,
@@ -19,6 +21,7 @@ import {
   renameExercise,
   replaceAllData,
   setActiveProfileId,
+  setDraft,
   setProfileUnits,
   setRestSeconds,
   updateEntry,
@@ -536,5 +539,28 @@ describe('backup and restore', () => {
     expect([...data.entries()]).toEqual(changed) // exactly as it was before the attempt
     expect(changed).not.toEqual(before) // (sanity check: the extra profile was really there)
     expect(getProfiles().map((p) => p.name)).toEqual([sam.name, 'Extra'])
+  })
+})
+
+describe('unsaved template workouts', () => {
+  const draft = {
+    date: '2026-12-20',
+    units: { weight: 'kg' as const, distance: 'km' as const },
+    exercises: { squat: { values: ['70', '5', ''], notes: 'tired', skipped: false } },
+  }
+  it('are remembered per profile and template until cleared', () => {
+    setDraft('p1', 't1', draft)
+    expect(getDraft('p1', 't1')).toEqual(draft)
+    expect(getDraft('p2', 't1')).toBeNull()
+    expect(getDraft('p1', 't2')).toBeNull()
+    setDraft('p1', 't1', null)
+    expect(getDraft('p1', 't1')).toBeNull()
+  })
+  it('are all forgotten on sign-out, and damaged data is ignored', () => {
+    setDraft('p1', 't1', draft)
+    clearDrafts()
+    expect(getDraft('p1', 't1')).toBeNull()
+    data.set('gym.workoutDrafts', '{oops')
+    expect(getDraft('p1', 't1')).toBeNull()
   })
 })

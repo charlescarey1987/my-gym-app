@@ -25,6 +25,18 @@ export function totalReps(entry: BodyweightEntry): number {
   return entry.reps * entry.sets
 }
 
+// Everything logged on the most recent workout date, grouped by exercise, in the
+// order it was logged. Expects entries newest first, as getEntries gives them.
+export function lastWorkout(entries: Entry[]): { date: string; exercises: Entry[][] } | null {
+  if (entries.length === 0) return null
+  const date = entries[0].date
+  const groups = new Map<string, Entry[]>()
+  for (const entry of entries.filter((e) => e.date === date).reverse()) {
+    groups.set(entry.exerciseId, [...(groups.get(entry.exerciseId) ?? []), entry])
+  }
+  return { date, exercises: [...groups.values()] }
+}
+
 // Combine several entries on the same date into one number, oldest date first.
 function byDay<T extends { date: string }>(
   items: T[],

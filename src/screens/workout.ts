@@ -6,9 +6,10 @@ import { todayLocal } from '../dates.ts'
 import { el } from '../dom.ts'
 import { describeEntry, formatDate } from '../format.ts'
 import { navigate } from '../router.ts'
-import { addEntry, getEntries, getExercises, getTemplates } from '../storage.ts'
+import { round2 } from '../stats.ts'
+import { addEntry, getDraft, getEntries, getExercises, getTemplates, setDraft, type WorkoutDraft } from '../storage.ts'
 import { MAX_NOTES_LENGTH, type Entry, type Exercise, type Profile } from '../types.ts'
-import { unitsOf, type Units } from '../units.ts'
+import { kgToUnit, kmToUnit, unitsOf, unitToKg, unitToKm, type Units } from '../units.ts'
 import { buildEntryFields, type EntryFields } from './entry-fields.ts'
 import { renderRestTimer } from './rest-timer.ts'
 
@@ -55,6 +56,50 @@ function buildSection(exercise: Exercise, last: Entry | undefined, units: Units)
   return { exercise, element, skip, fields, notes }
 }
 
+// The number boxes of one exercise, in order.
+function inputsOf(section: Section): HTMLInputElement[] {
+  return section.fields.elements.map((e) => e.querySelector('input')!)
+}
+
+function readDraft(date: string, units: Units, sections: Section[]): WorkoutDraft {
+  const exercises: WorkoutDraft['exercises'] = {}
+  for (const s of sections) {
+    exercises[s.exercise.id] = {
+      values: inputsOf(s).map((input) => input.value),
+      notes: s.notes.value,
+      skipped: s.skip.checked,
+    }
+  }
+  return { date, units, exercises }
+}
+
+// Puts back what was typed before. An exercise added to the template since then
+// has nothing saved and keeps its usual numbers.
+function applyDraft(draft: WorkoutDraft, units: Units, sections: Section[]): void {
+  for (const s of sections) {
+    const saved = draft.exercises[s.exercise.id]
+    if (!saved) continue
+    inputsOf(s).forEach((input, i) => {
+      let text = saved.values[i] ?? ''
+      // The first box is the weight or distance: convert it if the person has
+      // switched units since typing it.
+      if (i === 0 && text !== '') {
+        if (s.exercise.type === 'weights' && draft.units.weight !== units.weight) {
+          text = String(round2(kgToUnit(unitToKg(Number(text), draft.units.weight), units.weight)))
+        } else if (s.exercise.type === 'cardio' && draft.units.distance !== units.distance) {
+          text = String(round2(kmToUnit(unitToKm(Number(text), draft.units.distance), units.distance)))
+        }
+      }
+      input.value = text
+    })
+    s.notes.value = saved.notes
+    if (saved.skipped) {
+      s.skip.checked = true
+      s.skip.dispatchEvent(new Event('change')) // greys the exercise out
+    }
+  }
+}
+
 export function renderWorkout(container: HTMLElement, profile: Profile, templateId: string | null): void {
   container.replaceChildren()
 
@@ -92,6 +137,17 @@ export function renderWorkout(container: HTMLElement, profile: Profile, template
   const sections = exercises.map((exercise) =>
     buildSection(exercise, history.find((e) => e.exerciseId === exercise.id), units),
   )
+
+  // Carry on with anything typed earlier but not saved, and remember every change
+  // from here on, so leaving this page loses nothing.
+  const draft = getDraft(profile.id, template.id)
+  if (draft) {
+    dateInput.value = draft.date
+    applyDraft(draft, units, sections)
+  }
+  form.addEventListener('input', () => {
+    setDraft(profile.id, template.id, readDraft(dateInput.value, units, sections))
+  })
 
   const message = el('p', 'error')
   message.setAttribute('role', 'alert')
@@ -138,6 +194,7 @@ export function renderWorkout(container: HTMLElement, profile: Profile, template
       })
     }
 
+    setDraft(profile.id, template.id, null) // saved: nothing left to remember
     showDone(ready.length, dateInput.value)
   })
 
@@ -159,6 +216,17 @@ export function renderWorkout(container: HTMLElement, profile: Profile, template
   if (exercises.length === 0) {
     container.append(el('p', 'hint', 'All the exercises in this template have been deleted. Edit the template on the Exercises tab.'))
     return
+  }
+
+  if (draft) {
+    const fresh = el('button', undefined, 'Start again')
+    fresh.type = 'button'
+    fresh.addEventListener('click', () => {
+      if (!confirm('Clear what you typed and start this workout again?')) return
+      setDraft(profile.id, template.id, null)
+      renderWorkout(container, profile, template.id)
+    })
+    form.append(el('p', 'hint', 'Carrying on from where you left off. Not saved yet.'), fresh)
   }
 
   form.append(

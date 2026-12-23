@@ -6,26 +6,68 @@ import { renderExercises } from './screens/exercises.ts'
 import { renderHistory } from './screens/history.ts'
 import { renderHome } from './screens/home.ts'
 import { renderSignIn } from './screens/sign-in.ts'
-import { getAuthState, initAuth, isRecovering } from './auth.ts'
+import { getAccountName, getAuthState, getSignedInAt, getSignedInUserId, initAuth, isRecovering } from './auth.ts'
 import { renderNewPassword } from './screens/new-password.ts'
 import { renderSyncChoice } from './screens/sync-choice.ts'
 import { getSyncStatus, onSyncStatus, startSync, syncNow } from './sync.ts'
 import { renderLog } from './screens/log.ts'
-import { renderProfiles } from './screens/profiles.ts'
+import { COLOURS, renderProfiles } from './screens/profiles.ts'
 import { renderProfileSettings } from './screens/profile-settings.ts'
 import { renderProgress } from './screens/progress.ts'
+import { renderStopwatchScreen } from './screens/stopwatch.ts'
 import { renderWorkout } from './screens/workout.ts'
 import { renderPinGate } from './screens/pin-gate.ts'
 import { renderViewProfile } from './screens/view-profile.ts'
 import { lockAll, needsPin } from './pin.ts'
 import { initUpdateBanner } from './update-banner.ts'
-import { getActiveProfileId, getProfiles, setActiveProfileId } from './storage.ts'
+import { decideStart } from './start-profile.ts'
+import {
+  addProfile,
+  clearDrafts,
+  getActiveProfileId,
+  getLastProfileId,
+  getProfiles,
+  getSyncCursor,
+  getSyncUser,
+  setActiveProfileId,
+} from './storage.ts'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
+
+// True until a profile has been opened since signing in (or starting the app).
+// After that, deleting a profile or leaving its PIN screen must show the picker.
+let autoOpen = true
+// True while the "Loading" screen is up, waiting for the first sync.
+let waitingForSync = false
+
+// Tries to skip "Who's training?" after signing in. Returns 'open' if a profile
+// was opened, 'wait' if the sync has to finish first, or 'pick' to ask.
+function openStartProfile(): 'open' | 'wait' | 'pick' {
+  const sync = getSyncStatus()
+  const start = decideStart({
+    profiles: getProfiles(),
+    lastProfileId: getLastProfileId(),
+    accountName: getAccountName(),
+    // Data left on this device by a different account must not be opened.
+    dataIsOurs: getSyncCursor() !== null && getSyncUser() === getSignedInUserId(),
+    syncing: sync.state === 'syncing',
+    syncedSinceSignIn: sync.lastSyncedAt !== null && sync.lastSyncedAt >= getSignedInAt(),
+  })
+  if (start.kind === 'wait' || start.kind === 'pick') return start.kind
+  try {
+    setActiveProfileId(start.kind === 'open' ? start.profileId : addProfile(start.name, COLOURS[0]).id)
+  } catch {
+    return 'pick' // the browser is out of space
+  }
+  navigate('home')
+  return 'open'
+}
 
 // Draws the whole app. Runs on start, and again whenever the profile or
 // screen changes.
 function render(): void {
+  waitingForSync = false
+
   // Came from a "reset your password" email: choose a new password first.
   if (isRecovering()) {
     const gate = el('main')
@@ -41,9 +83,11 @@ function render(): void {
     const gate = el('main')
     app.replaceChildren(gate)
     if (auth === 'signed-out') {
-      // Forget who was last using the app, so the next sign-in starts at "Who's training?".
-      // (Not done while 'loading', or reopening the app would forget it every time.)
+      // Close the open profile. The next sign-in decides again which one to open.
+      // (Not done while 'loading', or reopening the app would close it every time.)
       setActiveProfileId(null)
+      autoOpen = true
+      clearDrafts() // unsaved template workouts are only kept until sign-out
       renderSignIn(gate)
     }
     return
@@ -54,6 +98,14 @@ function render(): void {
     const gate = el('main')
     app.replaceChildren(gate)
     renderSyncChoice(gate)
+    return
+  }
+
+  if (autoOpen && !getActiveProfileId() && openStartProfile() === 'wait') {
+    waitingForSync = true
+    const gate = el('main')
+    gate.append(el('p', 'hint', 'Loading your workouts…'))
+    app.replaceChildren(gate)
     return
   }
 
@@ -71,6 +123,8 @@ function render(): void {
     return
   }
 
+  autoOpen = false
+
   // A profile with a PIN stays locked until the PIN is typed (once per session).
   if (needsPin(profile)) {
     renderPinGate(main, profile, render, () => {
@@ -85,15 +139,7 @@ function render(): void {
 
   switch (route) {
     case 'home':
-      renderHome(
-        main,
-        profile,
-        () => {
-          setActiveProfileId(null)
-          render()
-        },
-        render,
-      )
+      renderHome(main, profile, render)
       break
     case 'log':
       renderLog(main, profile, param)
@@ -119,14 +165,17 @@ function render(): void {
     case 'progress':
       renderProgress(main, profile)
       break
+    case 'stopwatch':
+      renderStopwatchScreen(main)
+      break
   }
 
   // Bottom tab bar
   const nav = el('nav', 'tabs')
   nav.setAttribute('aria-label', 'Main')
-  // A workout counts as part of Log; Settings as part of Home; an exercise's settings as part of Exercises.
+  // Logging, a workout and an exercise's settings count as part of Exercises; Settings as part of Home.
   const activeTab =
-    route === 'workout' ? 'log' : route === 'settings' || route === 'view' ? 'home' : route === 'exercise-settings' ? 'exercises' : route
+    route === 'settings' || route === 'view' ? 'home' : route === 'log' || route === 'workout' || route === 'exercise-settings' ? 'exercises' : route
   for (const item of ROUTES) {
     const tab = el('button', 'tab')
     tab.append(el('span', 'tab-icon', item.icon), el('span', undefined, item.label))
@@ -155,12 +204,16 @@ onSyncStatus(() => {
   if (choosing !== wasChoosing) {
     wasChoosing = choosing
     render()
+  } else if (waitingForSync && getSyncStatus().state !== 'syncing') {
+    render() // the first sync finished (or failed): open a profile or ask
   }
 })
 
 initAuth(() => {
+  // Just signed in (or out): sync, or find there is nothing to sync. Started
+  // before drawing, so the screen knows a sync is on its way.
+  void syncNow()
   render()
-  void syncNow() // just signed in (or out): sync, or find there is nothing to sync
 })
 onRouteChange(render)
 render()

@@ -16,8 +16,8 @@ describe('getRoute', () => {
     expect(getRoute()).toEqual({ route: 'home', param: null })
   })
 
-  it('knows each tab', () => {
-    for (const route of ['home', 'log', 'exercises', 'history', 'progress']) {
+  it('knows each tab, and the log screen', () => {
+    for (const route of ['home', 'log', 'exercises', 'history', 'progress', 'stopwatch']) {
       fakeLocation.hash = `#${route}`
       expect(getRoute()).toEqual({ route, param: null })
     }

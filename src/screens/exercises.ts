@@ -22,6 +22,13 @@ export function renderExercises(container: HTMLElement, profile: Profile): void 
   const refresh = (): void => renderExercises(container, profile)
 
   container.append(el('h1', undefined, 'Exercises'))
+  container.append(
+    el(
+      'p',
+      'hint',
+      'This is where you can tailor your gym experience. You can add and remove exercises to track your progress. By clicking on an exercise it will prompt you to log your session.',
+    ),
+  )
 
   const exercises = getExercises()
 
@@ -44,7 +51,10 @@ export function renderExercises(container: HTMLElement, profile: Profile): void 
 
   // --- Add-exercise form ---
   const form = el('form', 'card')
-  form.append(el('h2', undefined, 'Add your own exercise'))
+  form.append(
+    el('h2', undefined, 'Add your own exercise'),
+    el('p', 'hint', 'Your exercise not listed, create it here so that you can track it going forward. You only need to add a specific exercise once.'),
+  )
 
   const nameInput = el('input')
   nameInput.type = 'text'

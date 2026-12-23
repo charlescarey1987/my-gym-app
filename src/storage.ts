@@ -11,8 +11,10 @@ const KEYS = {
   exercises: 'gym.exercises',
   entries: 'gym.entries',
   activeProfile: 'gym.activeProfileId',
+  lastProfile: 'gym.lastProfileId',
   restSeconds: 'gym.restSeconds',
   templates: 'gym.templates',
+  drafts: 'gym.workoutDrafts',
   seededStarters: 'gym.seededStarters',
   // Online sync bookkeeping (see the "Online sync" section below).
   outbox: 'gym.outbox',
@@ -111,6 +113,46 @@ export function setRestSeconds(seconds: number): void {
   if (Number.isInteger(seconds) && seconds >= 5 && seconds <= 3600) {
     localStorage.setItem(KEYS.restSeconds, String(seconds))
   }
+}
+
+// --- Unsaved template workouts (kept on this device only) ---
+
+// What was typed into a template's workout page but not saved yet. The boxes are
+// kept as text, exactly as typed, with the units they were typed in.
+export interface WorkoutDraft {
+  date: string
+  units: Units
+  exercises: Record<string, { values: string[]; notes: string; skipped: boolean }> // by exercise id
+}
+
+function loadDrafts(): Record<string, WorkoutDraft> {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(KEYS.drafts) ?? '{}')
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, WorkoutDraft>) : {}
+  } catch {
+    return {}
+  }
+}
+
+export function getDraft(profileId: string, templateId: string): WorkoutDraft | null {
+  return loadDrafts()[`${profileId}:${templateId}`] ?? null
+}
+
+// Pass null to forget the draft (the workout was saved, or started again).
+export function setDraft(profileId: string, templateId: string, draft: WorkoutDraft | null): void {
+  const drafts = loadDrafts()
+  if (draft) drafts[`${profileId}:${templateId}`] = draft
+  else delete drafts[`${profileId}:${templateId}`]
+  try {
+    localStorage.setItem(KEYS.drafts, JSON.stringify(drafts))
+  } catch {
+    // Out of space: typing must still work, it just won't be remembered.
+  }
+}
+
+// Forget every draft (used when signing out).
+export function clearDrafts(): void {
+  localStorage.removeItem(KEYS.drafts)
 }
 
 // --- Backup / restore ---
@@ -264,7 +306,16 @@ export function getActiveProfileId(): string | null {
 
 export function setActiveProfileId(profileId: string | null): void {
   if (profileId === null) localStorage.removeItem(KEYS.activeProfile)
-  else localStorage.setItem(KEYS.activeProfile, profileId)
+  else {
+    localStorage.setItem(KEYS.activeProfile, profileId)
+    localStorage.setItem(KEYS.lastProfile, profileId)
+  }
+}
+
+// The profile most recently used on this device. Unlike the active one, it is
+// kept after signing out, so the next sign-in can open it straight away.
+export function getLastProfileId(): string | null {
+  return localStorage.getItem(KEYS.lastProfile)
 }
 
 // --- Exercises ---
@@ -560,6 +611,8 @@ export function wipeLocalData(): void {
     KEYS.outbox,
     KEYS.syncCursor,
     KEYS.activeProfile,
+    KEYS.lastProfile,
+    KEYS.drafts,
   ]) {
     localStorage.removeItem(key)
   }

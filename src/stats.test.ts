@@ -3,6 +3,7 @@ import {
   distanceByDay,
   formatPace,
   heaviestByDay,
+  lastWorkout,
   onlyBodyweight,
   onlyCardio,
   onlyWeights,
@@ -23,6 +24,22 @@ function weights(date: string, weightKg: number, reps: number, sets: number): We
 function cardio(date: string, distanceKm: number, durationMin: number): CardioEntry {
   return { id: `c${counter++}`, type: 'cardio', profileId: 'p', exerciseId: 'e', date, distanceKm, durationMin, difficulty: 5 }
 }
+
+describe('lastWorkout', () => {
+  it('has only the latest date, grouped by exercise in the order logged', () => {
+    const old = weights('2026-12-01', 50, 5, 3)
+    const squat = { ...weights('2026-12-05', 70, 5, 3), exerciseId: 'squat' }
+    const run = { ...cardio('2026-12-05', 5, 30), exerciseId: 'run' }
+    const squatAgain = { ...weights('2026-12-05', 80, 5, 3), exerciseId: 'squat' }
+    expect(lastWorkout([squatAgain, run, squat, old])).toEqual({
+      date: '2026-12-05',
+      exercises: [[squat, squatAgain], [run]],
+    })
+  })
+  it('is null when nothing is logged', () => {
+    expect(lastWorkout([])).toBeNull()
+  })
+})
 
 describe('weights stats', () => {
   it('heaviestByDay takes the heaviest weight of each day, oldest day first', () => {

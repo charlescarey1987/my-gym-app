@@ -9,14 +9,12 @@ import { addEntry, getEntries, getExercises } from '../storage.ts'
 import { EXERCISE_TYPES, MAX_NOTES_LENGTH, type Exercise, type Profile } from '../types.ts'
 import { unitsOf } from '../units.ts'
 import { buildEntryFields, type EntryValues } from './entry-fields.ts'
-import { renderRestTimer } from './rest-timer.ts'
 import { renderTemplateStarters } from './templates.ts'
 
 // `preselectId` (from the Exercises screen) is the exercise to have chosen already.
 export function renderLog(container: HTMLElement, profile: Profile, preselectId: string | null = null): void {
   container.replaceChildren()
   container.append(el('h1', undefined, 'Log a workout'))
-  renderRestTimer(container)
   renderTemplateStarters(container, profile)
 
   const exercises = getExercises()
