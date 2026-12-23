@@ -108,8 +108,13 @@ export function renderHome(
   profile: Profile,
   onDataChanged: () => void,
 ): void {
-  const heading = el('div', 'home-heading')
-  heading.append(renderAvatar(profile, 'medium'), el('h1', undefined, `Hi, ${profile.name}!`))
+  // Tapping the picture or name opens this profile's settings.
+  const heading = el('h1')
+  const profileLink = el('button', 'home-heading profile-link')
+  profileLink.title = 'Settings / Profile'
+  profileLink.append(renderAvatar(profile, 'medium'), el('span', undefined, `Hi, ${profile.name}!`))
+  profileLink.addEventListener('click', () => navigate('settings'))
+  heading.append(profileLink)
   container.append(heading)
 
   const entries = getEntries(profile.id) // newest first
@@ -146,7 +151,7 @@ export function renderHome(
 
   renderBackupCard(container, onDataChanged)
 
-  const settingsButton = el('button', 'switch', '⚙️ Settings')
+  const settingsButton = el('button', 'switch', '⚙️ Settings / Profile')
   settingsButton.addEventListener('click', () => navigate('settings'))
   container.append(settingsButton)
 
