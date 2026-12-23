@@ -50,6 +50,27 @@ export async function signIn(emailAddress: string, password: string): Promise<st
   return error ? friendlyAuthError(error.message) : null
 }
 
+// Sends the person to Google to sign in, then back to this app, where the new
+// session is picked up from the address bar. Signing in with Google for the first
+// time creates the family account; a Google address that already has an account
+// here joins that same account. Returns an error message, or null while the
+// browser moves on to Google.
+export async function signInWithGoogle(): Promise<string | null> {
+  if (!supabase) return 'Online sync is not set up.'
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: appAddress() },
+  })
+  return error ? describeGoogleError(error.message) : null
+}
+
+export function describeGoogleError(message: string): string {
+  if (/provider is not enabled|unsupported provider/i.test(message)) {
+    return 'Google sign-in is not turned on for this app yet.'
+  }
+  return friendlyAuthError(message)
+}
+
 export const MIN_PASSWORD_LENGTH = 8
 
 // Turns what Supabase answered to a sign-up into something to show the person.

@@ -647,6 +647,27 @@ button.switch {
   margin-top: 1.5rem;
 }
 
+/* Sign-in screen: "Continue with Google" and the "or" line under it */
+button.google {
+  width: 100%;
+  font-weight: 600;
+}
+
+.privacy-link {
+  display: block;
+  margin-top: 1.5rem;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.or-divider {
+  margin: 1rem 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 .stats + .card.flush {
   margin-top: 0;
 }

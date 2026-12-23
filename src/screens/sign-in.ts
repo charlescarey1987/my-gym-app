@@ -2,7 +2,7 @@
 // family account. Shown before the profile picker whenever online sync is set
 // up and nobody is signed in.
 
-import { createAccount, MIN_PASSWORD_LENGTH, requestPasswordReset, signIn } from '../auth.ts'
+import { createAccount, MIN_PASSWORD_LENGTH, requestPasswordReset, signIn, signInWithGoogle } from '../auth.ts'
 import { el } from '../dom.ts'
 
 export function renderSignIn(container: HTMLElement, mode: 'sign-in' | 'create' = 'sign-in'): void {
@@ -17,6 +17,24 @@ export function renderSignIn(container: HTMLElement, mode: 'sign-in' | 'create' 
         : 'Sign in with your family account to see your data on this device.',
     ),
   )
+
+  // Google: no password to remember, and Google has already checked the email.
+  const googleCard = el('div', 'card')
+  const google = el('button', 'google', creating ? 'Create account with Google' : 'Continue with Google')
+  google.type = 'button'
+  const googleMessage = el('p', 'hint')
+  googleMessage.setAttribute('role', 'alert')
+  google.addEventListener('click', async () => {
+    google.disabled = true
+    googleMessage.textContent = ''
+    const error = await signInWithGoogle()
+    if (error) {
+      googleMessage.textContent = error
+      google.disabled = false
+    }
+  })
+  googleCard.append(google, googleMessage)
+  container.append(googleCard, el('p', 'or-divider', creating ? 'or create one with an email and password' : 'or sign in with email'))
 
   const form = el('form', 'card')
 
@@ -103,6 +121,10 @@ export function renderSignIn(container: HTMLElement, mode: 'sign-in' | 'create' 
   switchMode.type = 'button'
   switchMode.addEventListener('click', () => renderSignIn(container, creating ? 'sign-in' : 'create'))
   container.append(switchMode)
+
+  const privacy = el('a', 'privacy-link', 'Privacy policy')
+  privacy.href = `${import.meta.env.BASE_URL}privacy.html`
+  container.append(privacy)
 }
 
 // "Forgot password?": asks for the email and sends a link to choose a new one.

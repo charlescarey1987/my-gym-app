@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeResetError, interpretSignUp } from './auth.ts'
+import { describeGoogleError, describeResetError, interpretSignUp } from './auth.ts'
 
 describe('interpretSignUp', () => {
   it('signed in straight away when no email confirmation is needed', () => {
@@ -27,5 +27,14 @@ describe('describeResetError', () => {
   })
   it('explains a lost connection', () => {
     expect(describeResetError('Failed to fetch')).toMatch(/connection/)
+  })
+})
+
+describe('describeGoogleError', () => {
+  it('says plainly when Google sign-in is not switched on in Supabase', () => {
+    expect(describeGoogleError('Unsupported provider: provider is not enabled')).toMatch(/not turned on/)
+  })
+  it('explains a lost connection', () => {
+    expect(describeGoogleError('Failed to fetch')).toMatch(/connection/)
   })
 })
