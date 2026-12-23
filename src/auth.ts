@@ -50,23 +50,27 @@ export async function signIn(emailAddress: string, password: string): Promise<st
   return error ? friendlyAuthError(error.message) : null
 }
 
-// Sends the person to Google to sign in, then back to this app, where the new
-// session is picked up from the address bar. Signing in with Google for the first
-// time creates the family account; a Google address that already has an account
+export type SocialProvider = 'google' | 'facebook'
+
+const PROVIDER_NAMES: Record<SocialProvider, string> = { google: 'Google', facebook: 'Facebook' }
+
+// Sends the person to Google or Facebook to sign in, then back to this app, where
+// the new session is picked up from the address bar. Signing in for the first
+// time creates the family account; an email address that already has an account
 // here joins that same account. Returns an error message, or null while the
-// browser moves on to Google.
-export async function signInWithGoogle(): Promise<string | null> {
+// browser moves on.
+export async function signInWithProvider(provider: SocialProvider): Promise<string | null> {
   if (!supabase) return 'Online sync is not set up.'
   const { error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
+    provider,
     options: { redirectTo: appAddress() },
   })
-  return error ? describeGoogleError(error.message) : null
+  return error ? describeProviderError(provider, error.message) : null
 }
 
-export function describeGoogleError(message: string): string {
+export function describeProviderError(provider: SocialProvider, message: string): string {
   if (/provider is not enabled|unsupported provider/i.test(message)) {
-    return 'Google sign-in is not turned on for this app yet.'
+    return `${PROVIDER_NAMES[provider]} sign-in is not turned on for this app yet.`
   }
   return friendlyAuthError(message)
 }

@@ -647,10 +647,19 @@ button.switch {
   margin-top: 1.5rem;
 }
 
-/* Sign-in screen: "Continue with Google" and the "or" line under it */
-button.google {
+/* Sign-in screen: "Continue with Google" / "Continue with Facebook" */
+button.google,
+button.facebook {
   width: 100%;
   font-weight: 600;
+}
+
+/* Facebook's own blue, as its sign-in buttons usually look */
+button.facebook {
+  margin-top: 0.75rem;
+  background: #1877f2;
+  border-color: #1877f2;
+  color: #fff;
 }
 
 .privacy-link {
