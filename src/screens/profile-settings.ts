@@ -12,7 +12,7 @@ import { renderSyncCard } from './sync-card.ts'
 import { createPhotoPicker } from './photo-picker.ts'
 
 export function renderProfileSettings(container: HTMLElement, profile: Profile): void {
-  container.append(el('h1', undefined, 'Settings'))
+  container.append(el('h1', undefined, 'Settings / Profile'))
 
   const back = el('button', 'back', '← Back to Home')
   back.addEventListener('click', () => navigate('home'))
