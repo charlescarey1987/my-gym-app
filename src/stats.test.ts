@@ -10,12 +10,13 @@ import {
   daysTrained,
   paceByDay,
   personalBests,
+  weekStreak,
   repsByDay,
   round2,
   totalReps,
   volumeByDay,
 } from './stats.ts'
-import { fromSetReps, fromSets, type BodyweightEntry, type CardioEntry, type WeightsEntry } from './types.ts'
+import { fromSetReps, fromSets, type BodyweightEntry, type CardioEntry, type Entry, type WeightsEntry } from './types.ts'
 
 let counter = 0
 function weights(date: string, weightKg: number, reps: number, sets: number): WeightsEntry {
@@ -253,5 +254,28 @@ describe('round2', () => {
     expect(round2(7)).toBe(7)
     expect(round2(12.5)).toBe(12.5)
     expect(round2(0.1 + 0.2)).toBe(0.3)
+  })
+})
+
+describe('weekStreak', () => {
+  const today = new Date(2026, 11, 30) // a Wednesday
+  const on = (...dates: string[]): Entry[] =>
+    dates.map((date) => ({ id: date, profileId: 'p', exerciseId: 'e', date, type: 'bodyweight', reps: 10, sets: 3 }))
+
+  it('is 0 with no workouts, or none this week or last', () => {
+    expect(weekStreak([], today)).toBe(0)
+    expect(weekStreak(on('2026-12-20'), today)).toBe(0)
+  })
+
+  it('counts weeks in a row, however many workouts each one has', () => {
+    expect(weekStreak(on('2026-12-28', '2026-12-27', '2026-12-22', '2026-12-14'), today)).toBe(3)
+  })
+
+  it('is not broken by a week that has no workout yet', () => {
+    expect(weekStreak(on('2026-12-21', '2026-12-20'), today)).toBe(2)
+  })
+
+  it('stops at a missed week', () => {
+    expect(weekStreak(on('2026-12-29', '2026-12-15'), today)).toBe(1)
   })
 })

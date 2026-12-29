@@ -291,21 +291,6 @@ export function setProfileUnits(profileId: string, units: Units): void {
   )
 }
 
-// Turn sharing on or off. Off means other profiles can't view this one's
-// workouts. (Missing means on, so we only store the 'off' case.)
-export function setProfileShared(profileId: string, shared: boolean): void {
-  save(
-    KEYS.profiles,
-    getProfiles().map((p) => {
-      if (p.id !== profileId) return p
-      const next: Profile = { ...p }
-      if (shared) delete next.shared
-      else next.shared = false
-      return next
-    }),
-  )
-}
-
 // Set (or, with null, remove) a profile's PIN. Pass the hash from pin.ts.
 export function setProfilePin(profileId: string, pin: { pinHash: string; pinSalt: string } | null): void {
   save(

@@ -5,11 +5,12 @@
 
 import { getSignedInEmail, signOut } from '../auth.ts'
 import { el } from '../dom.ts'
+import { iconButton } from '../icons.ts'
 import { syncConfigured } from '../supabase.ts'
 
 export function renderSignOut(container: HTMLElement): void {
   if (!syncConfigured) return
-  const out = el('button', 'switch danger', 'Sign out')
+  const out = iconButton('switch danger', 'exit', 'Sign out')
   out.type = 'button'
   out.addEventListener('click', () => void signOut())
   container.append(out)

@@ -111,9 +111,9 @@ export function renderWorkout(container: HTMLElement, profile: Profile, template
   const template = getTemplates(profile.id).find((t) => t.id === templateId)
   if (!template) {
     container.append(el('h1', undefined, 'Workout'))
-    container.append(el('p', 'hint', "That template doesn't exist any more."))
-    const back = el('button', 'primary', 'Go to my templates')
-    back.addEventListener('click', () => navigate('exercises'))
+    container.append(el('p', 'hint', "That exercise plan doesn't exist any more."))
+    const back = el('button', 'primary', 'Go to my exercise plans')
+    back.addEventListener('click', () => navigate('templates'))
     container.append(back)
     return
   }
@@ -219,7 +219,7 @@ export function renderWorkout(container: HTMLElement, profile: Profile, template
   }
 
   if (exercises.length === 0) {
-    container.append(el('p', 'hint', 'All the exercises in this template have been deleted. Edit the template on the Exercises tab.'))
+    container.append(el('p', 'hint', 'All the exercises in this exercise plan have been deleted. Edit it on the Exercise Plans page.'))
     return
   }
 

@@ -1,22 +1,95 @@
 // The Home screen: a quick summary and your personal bests.
 
 import { isAdmin } from '../access.ts'
-import { daysAgo } from '../dates.ts'
+import { daysAgo, todayLocal, weekOf } from '../dates.ts'
 import { el } from '../dom.ts'
 import { describeEntry, formatDate } from '../format.ts'
+import { iconButton, iconHeading, renderIcon, renderTypeBadge, type IconName } from '../icons.ts'
 import { navigate } from '../router.ts'
-import { daysTrained, lastWorkout, personalBests, type PersonalBest } from '../stats.ts'
-import { getEntries, getExercises, getProfiles, getTemplates } from '../storage.ts'
+import { daysTrained, lastWorkout, personalBests, weekStreak, type PersonalBest } from '../stats.ts'
+import { getEntries, getExercises, getTemplates } from '../storage.ts'
 import type { Entry, Profile } from '../types.ts'
 import { formatDistance, formatPaceWithUnit, formatWeight, unitsOf, type Units } from '../units.ts'
 import { renderAvatar } from './avatar.ts'
 import { renderBackupCard } from './backup.ts'
 import { renderSignOut } from './sign-out.ts'
+import { renderTemplateItem } from './templates.ts'
 
-function statTile(label: string, value: string): HTMLElement {
-  const tile = el('div', 'stat')
-  tile.append(el('div', 'stat-value', value), el('div', 'stat-label', label))
+function statTile(icon: IconName, label: string, value: number): HTMLElement {
+  const tile = el('div', 'week-stat')
+  const text = el('div')
+  text.append(el('div', 'stat-value count-up', String(value)), el('div', 'stat-label', label))
+  tile.append(renderIcon(icon, `icon ${icon}`), text)
   return tile
+}
+
+// "This week": a circle for each day, ticked if you trained, with your streak
+// and total underneath.
+function renderWeek(entries: Entry[]): HTMLElement {
+  const today = todayLocal()
+  const days = weekOf()
+  const trained = new Set(entries.map((e) => e.date))
+  const count = days.filter((day) => trained.has(day)).length
+
+  const card = el('section', 'card flush week-card')
+  const head = el('div', 'week-head')
+  head.append(iconHeading('calendar', 'This week'), el('span', 'week-count', `${count} ${count === 1 ? 'day' : 'days'} trained`))
+
+  const strip = el('div', 'week-strip')
+  strip.setAttribute('aria-hidden', 'true') // the count above says the same in words
+  for (const [i, day] of days.entries()) {
+    const column = el('div', day === today ? 'week-day today' : 'week-day')
+    const circle = el('span', trained.has(day) ? 'week-circle done' : 'week-circle')
+    circle.style.setProperty('--i', String(i))
+    if (trained.has(day)) circle.append(renderIcon('check', 'icon'))
+    column.append(circle, el('span', undefined, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i]))
+    strip.append(column)
+  }
+
+  const streak = weekStreak(entries)
+  const stats = el('div', 'week-stats')
+  stats.append(
+    statTile('flame', streak === 1 ? 'week streak' : 'weeks in a row', streak),
+    statTile('trophy', 'days trained in total', daysTrained(entries)),
+  )
+  card.append(head, strip, stats)
+  return card
+}
+
+// Makes the numbers run up from zero to their value.
+function countUp(container: HTMLElement): void {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  for (const node of container.querySelectorAll<HTMLElement>('.count-up')) {
+    const target = Number(node.textContent)
+    let start: number | null = null
+    const step = (now: number): void => {
+      start ??= now
+      const progress = Math.min((now - start) / 900, 1)
+      node.textContent = String(Math.round(target * (1 - (1 - progress) ** 3)))
+      if (progress < 1) requestAnimationFrame(step)
+    }
+    requestAnimationFrame(step)
+  }
+}
+
+// The line under your name, e.g. "Last workout: 3 days ago".
+function lastWorkoutText(entries: Entry[]): string {
+  if (entries.length === 0) return "Let's get started"
+  const date = entries[0].date
+  if (date >= todayLocal()) return 'Workout done today. Nice work!'
+  if (date === daysAgo(1)) return 'Last workout: yesterday'
+  for (let days = 2; days < 7; days++) if (date === daysAgo(days)) return `Last workout: ${days} days ago`
+  return `Last workout: ${formatDate(date)}`
+}
+
+// A best from the last 7 days that beat an earlier workout (the first time you
+// do an exercise is always a best, so that doesn't count as new).
+function isNewBest(best: PersonalBest, entries: Entry[]): boolean {
+  const dates =
+    best.type === 'weights' ? [best.heaviestDate] : best.type === 'bodyweight' ? [best.mostRepsDate] : [best.longestDate, best.fastestDate]
+  return dates.some(
+    (date) => date >= daysAgo(6) && entries.some((e) => e.exerciseId === best.exerciseId && e.date < date),
+  )
 }
 
 // One line of a personal best, e.g. "Heaviest   80 kg   Sat, 5 Dec 2026"
@@ -26,9 +99,13 @@ function bestLine(label: string, value: string, date: string): HTMLElement {
   return line
 }
 
-function renderBest(best: PersonalBest, name: string, units: Units): HTMLLIElement {
-  const item = el('li', 'pb-item')
-  item.append(el('div', 'pb-name', name))
+function renderBest(best: PersonalBest, name: string, units: Units, isNew: boolean): HTMLLIElement {
+  const row = el('li', 'icon-row')
+  const item = el('div', 'icon-row-text')
+  row.append(renderTypeBadge(best.type), item)
+  const title = el('div', 'pb-name', name)
+  if (isNew) title.append(el('span', 'new-best', 'New best'))
+  item.append(title)
   if (best.type === 'weights') {
     item.append(bestLine('Heaviest', formatWeight(best.heaviestKg, units.weight), best.heaviestDate))
   } else if (best.type === 'bodyweight') {
@@ -39,34 +116,25 @@ function renderBest(best: PersonalBest, name: string, units: Units): HTMLLIEleme
       bestLine('Fastest', formatPaceWithUnit(best.fastestPace, units.distance), best.fastestDate),
     )
   }
-  return item
+  return row
 }
 
-// The summary tiles and personal bests for a profile (also used, read-only,
-// when viewing another profile). `between` is shown between the two, if given.
-export function renderSummary(container: HTMLElement, profile: Profile, between?: HTMLElement): void {
-  const entries = getEntries(profile.id) // newest first
+// The week card and personal bests, with `between` shown between the two.
+// Only for a profile that has workouts.
+function renderSummary(container: HTMLElement, profile: Profile, entries: Entry[], between: HTMLElement): void {
   const units = unitsOf(profile)
   const exercises = getExercises()
   const nameOf = (id: string): string => exercises.find((e) => e.id === id)?.name ?? 'Unknown exercise'
 
-  if (entries.length === 0) {
-    container.append(el('p', 'hint', 'No workouts yet.'))
-    return
-  }
-  const stats = el('div', 'stats')
-  stats.append(
-    statTile('Days trained this week', String(daysTrained(entries, daysAgo(6)))),
-    statTile('Days trained in total', String(daysTrained(entries))),
-  )
-  container.append(stats)
-  if (between) container.append(between)
+  container.append(renderWeek(entries), between)
 
   const bests = personalBests(entries).sort((a, b) => nameOf(a.exerciseId).localeCompare(nameOf(b.exerciseId)))
   const bestsCard = el('section', 'card flush')
-  bestsCard.append(el('h2', undefined, 'Personal bests'))
+  bestsCard.append(iconHeading('trophy', 'Personal bests'))
   const bestList = el('ul', 'pb-list')
-  for (const best of bests) bestList.append(renderBest(best, nameOf(best.exerciseId), units))
+  for (const best of bests) {
+    bestList.append(renderBest(best, nameOf(best.exerciseId), units, isNewBest(best, entries)))
+  }
   bestsCard.append(bestList)
   container.append(bestsCard)
 }
@@ -79,28 +147,49 @@ function renderLastPump(container: HTMLElement, profile: Profile, entries: Entry
   const exercises = getExercises()
 
   const card = el('section', 'card')
-  card.append(el('h2', undefined, 'Last Pump'), el('p', 'hint', formatDate(last.date)))
+  card.append(iconHeading('bolt', 'Last Pump'), el('p', 'hint', formatDate(last.date)))
   const list = el('ul', 'pb-list')
   for (const group of last.exercises) {
-    const item = el('li')
+    const row = el('li', 'icon-row')
+    const item = el('div', 'icon-row-text')
+    row.append(renderTypeBadge(group[0].type), item)
     const name = exercises.find((e) => e.id === group[0].exerciseId)?.name ?? 'Unknown exercise'
     item.append(el('div', 'pb-name', name))
     for (const entry of group) item.append(el('div', 'history-details', describeEntry(entry, units)))
-    list.append(item)
+    list.append(row)
   }
   card.append(list)
   container.append(card)
 }
 
-// The main button, then a matching "Begin ..." button for each template.
+// Whose "Exercise Plans" section is open. Remembered so it doesn't snap shut
+// when Home is redrawn, e.g. after a sync.
+let plansOpenFor: string | null = null
+
+// "Exercise Plans": closed at first; tapping the heading shows the plans.
+function renderPlans(profile: Profile): HTMLElement | null {
+  const templates = getTemplates(profile.id)
+  if (templates.length === 0) return null
+
+  const section = el('details', 'card flush plans')
+  section.open = plansOpenFor === profile.id
+  section.addEventListener('toggle', () => {
+    if (section.isConnected) plansOpenFor = section.open ? profile.id : null
+  })
+  const heading = el('summary')
+  heading.append(iconHeading('clipboard', 'Exercise Plans'))
+  const list = el('ul', 'exercise-list')
+  for (const template of templates) list.append(renderTemplateItem(profile, template))
+  section.append(heading, list)
+  return section
+}
+
+// The main button, then the profile's exercise plans.
 function beginButtons(main: HTMLButtonElement, profile: Profile): HTMLElement {
   const buttons = el('div', 'begin-buttons')
   buttons.append(main)
-  for (const template of getTemplates(profile.id)) {
-    const begin = el('button', 'primary go', `Begin "${template.name}"`)
-    begin.addEventListener('click', () => navigate('workout', template.id))
-    buttons.append(begin)
-  }
+  const plans = renderPlans(profile)
+  if (plans) buttons.append(plans)
   return buttons
 }
 
@@ -108,59 +197,51 @@ export function renderHome(
   container: HTMLElement,
   profile: Profile,
   onDataChanged: () => void,
+  animate: boolean, // true when arriving on Home, false when it is only redrawn
 ): void {
+  container.classList.add('home')
+  if (animate) container.classList.add('entering')
+  const entries = getEntries(profile.id) // newest first
+
   // Tapping the picture or name opens this profile's settings.
   const heading = el('h1')
   const profileLink = el('button', 'home-heading profile-link')
   profileLink.title = 'Settings / Profile'
-  profileLink.append(renderAvatar(profile, 'medium'), el('span', undefined, `Hi, ${profile.name}!`))
+  const greeting = el('span', 'greeting')
+  greeting.append(el('span', undefined, `Hi, ${profile.name}!`), el('span', 'greeting-note', lastWorkoutText(entries)))
+  profileLink.append(renderAvatar(profile, 'large'), greeting)
   profileLink.addEventListener('click', () => navigate('settings'))
   heading.append(profileLink)
   container.append(heading)
 
-  const entries = getEntries(profile.id) // newest first
-
   if (entries.length === 0) {
-    container.append(el('p', 'hint', 'No workouts yet. Log your first one and your summary and personal bests will show up here.'))
-    const start = el('button', 'primary go', 'Log your first workout')
+    const welcome = el('section', 'card flush welcome')
+    const picture = el('span', 'welcome-icon')
+    picture.append(renderIcon('dumbbell', 'icon'))
+    welcome.append(picture, el('p', 'hint', 'No workouts yet. Log your first one and your summary and personal bests will show up here.'))
+    container.append(welcome)
+    const start = iconButton('primary go', 'dumbbell', 'Log your first workout')
     start.addEventListener('click', () => navigate('exercises'))
     container.append(beginButtons(start, profile))
   } else {
-    const go = el('button', 'primary go', 'Begin Workout')
+    const go = iconButton('primary go', 'dumbbell', 'Begin Workout')
     go.addEventListener('click', () => navigate('exercises'))
-    renderSummary(container, profile, beginButtons(go, profile))
+    renderSummary(container, profile, entries, beginButtons(go, profile))
     renderLastPump(container, profile, entries)
-  }
-
-  // Other profiles that have sharing on: tap to look (read-only).
-  const others = getProfiles().filter((p) => p.id !== profile.id && p.shared !== false)
-  if (others.length > 0) {
-    const card = el('section', 'card')
-    card.append(el('h2', undefined, 'Household'), el('p', 'hint', 'Profiles that are shared with you (view only).'))
-    const list = el('ul', 'profile-list')
-    for (const other of others) {
-      const item = el('li', 'profile-item')
-      const view = el('button', 'profile-choose')
-      view.append(renderAvatar(other, 'medium'), el('span', 'profile-name', other.name))
-      view.addEventListener('click', () => navigate('view', other.id))
-      item.append(view)
-      list.append(item)
-    }
-    card.append(list)
-    container.append(card)
   }
 
   renderBackupCard(container, onDataChanged)
 
-  const settingsButton = el('button', 'switch', '⚙️ Settings / Profile')
+  const settingsButton = iconButton('switch', 'settings', 'Settings / Profile')
   settingsButton.addEventListener('click', () => navigate('settings'))
   container.append(settingsButton)
 
   if (isAdmin()) {
-    const adminButton = el('button', 'switch', '🛡️ Administrator')
+    const adminButton = iconButton('switch', 'shield', 'Administrator')
     adminButton.addEventListener('click', () => navigate('admin'))
     container.append(adminButton)
   }
 
   renderSignOut(container)
+  if (animate) countUp(container)
 }

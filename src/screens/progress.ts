@@ -44,6 +44,11 @@ import { renderHistoryList } from './history.ts'
 // Only register the chart parts we use, to keep the app small.
 Chart.register(CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip, Filler)
 
+// The app's cyan, and text and lines that show up on a dark card (see style.css).
+const CHART_COLOUR = '#22d3ee'
+Chart.defaults.color = '#b7c0d6'
+Chart.defaults.borderColor = '#2b3553'
+
 const ALL = 'all'
 
 // The chart currently on screen. We destroy it before drawing a new one.
@@ -194,16 +199,16 @@ function describeExercise(entries: Entry[], units: Units): { stats: [string, str
 export function renderProgress(
   container: HTMLElement,
   profile: Profile,
-  { selectedId = ALL, readOnly = false }: { selectedId?: string; readOnly?: boolean } = {},
+  { selectedId = ALL }: { selectedId?: string } = {},
 ): void {
   chart?.destroy()
   chart = null
   container.replaceChildren()
-  if (!readOnly) container.append(el('h1', undefined, 'Progress')) // someone else's page has its own title
+  container.append(el('h1', undefined, 'Progress'))
 
   const allEntries = getEntries(profile.id) // newest first
   if (allEntries.length === 0) {
-    container.append(el('p', 'hint', readOnly ? 'No workouts yet.' : 'Nothing logged yet. Head to the Exercises tab and tap an exercise to add your first workout.'))
+    container.append(el('p', 'hint', 'Nothing logged yet. Head to the Exercises tab and tap an exercise to add your first workout.'))
     return
   }
 
@@ -212,7 +217,7 @@ export function renderProgress(
   // Only exercises with something logged. If the chosen one no longer has any, show all.
   const loggedIds = [...new Set(allEntries.map((e) => e.exerciseId))].sort((a, b) => nameOf(a).localeCompare(nameOf(b)))
   const chosenId = loggedIds.includes(selectedId) ? selectedId : ALL
-  const show = (id: string): void => renderProgress(container, profile, { selectedId: id, readOnly })
+  const show = (id: string): void => renderProgress(container, profile, { selectedId: id })
 
   // --- Exercise picker ---
   const picker = el('select')
@@ -234,7 +239,7 @@ export function renderProgress(
     // Everything lifted each day, across all weight exercises.
     const points = volumeByDay(onlyWeights(allEntries)).map((p) => ({ ...p, value: kgToUnit(p.value, units.weight) }))
     if (points.length > 1) {
-      renderChartCard(container, [{ label: 'Weight', title: 'Total weight lifted per day', unit: units.weight, points }], profile.colour)
+      renderChartCard(container, [{ label: 'Weight', title: 'Total weight lifted per day', unit: units.weight, points }], CHART_COLOUR)
     }
   } else {
     const { stats, metrics } = describeExercise(entries, units)
@@ -242,7 +247,7 @@ export function renderProgress(
     tiles.append(...stats.map(([label, value]) => statTile(label, value)))
     container.append(tiles)
     // One day is only a dot, so wait until there is something to compare.
-    if (metrics[0].points.length > 1) renderChartCard(container, metrics, profile.colour)
+    if (metrics[0].points.length > 1) renderChartCard(container, metrics, CHART_COLOUR)
     else container.append(el('p', 'hint', 'Your chart will appear once this is logged on two different days.'))
   }
 
@@ -250,7 +255,6 @@ export function renderProgress(
   container.append(el('h2', 'section-title', 'Workouts'))
   renderHistoryList(container, profile, entries, {
     nameOf,
-    readOnly,
     onPick:
       chosenId === ALL
         ? (id) => {

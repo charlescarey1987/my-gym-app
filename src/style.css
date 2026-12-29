@@ -1,23 +1,26 @@
 :root {
-  /* Palette: apricot peach, japonica, porsche, zambezi, casal */
-  --apricot: #fbc9be;
-  --japonica: #d87b65;
-  --porsche: #ecb865;
-  --zambezi: #695356;
-  --casal: #255f63;
+  color-scheme: dark; /* date pickers, menus and scroll bars match */
 
-  --bg: #fdeee9; /* light apricot tint */
-  --surface: #fffaf8;
-  --text: #2e2325;
-  --text-2: #4a3a3d;
-  --muted: var(--zambezi);
-  --border: #ecc5bb;
-  --divider: #f3d9d2;
-  --chip: #f8ded7;
-  --primary: var(--casal);
-  --primary-soft: #f9d9d1;
-  --accent: var(--japonica);
-  --highlight: var(--porsche);
+  /* Midnight navy with a bright cyan for the main buttons */
+  --bg: #0e1322;
+  --surface: #1a2138; /* cards */
+  --field: #111729; /* boxes you type in */
+  --text: #f4f6fb;
+  --text-2: #d3d9e8;
+  --muted: #b7c0d6;
+  --border: #38456a;
+  --field-border: #5f6e98;
+  --divider: #2b3553;
+  --primary: #22d3ee;
+  --on-primary: #06202a; /* text on a cyan button */
+  --primary-soft: #173f55;
+  --blue: #4169e1;
+  --highlight: #fbc02d;
+  --danger: #ff8f85;
+  --success: #4ade80;
+  --flame: #ff9f43;
+  --violet: #b79cff;
+  --heading-font: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 * {
@@ -27,7 +30,9 @@
 body {
   margin: 0;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-  background: var(--bg);
+  min-height: 100vh;
+  /* A soft blue glow at the top of the page */
+  background: radial-gradient(130% 24rem at 75% -6rem, rgb(65 105 225 / 55%), transparent) no-repeat var(--bg);
   color: var(--text);
 }
 
@@ -39,9 +44,18 @@ main {
     calc(1rem + env(safe-area-inset-left));
 }
 
+h1,
+h2,
+h3 {
+  font-family: var(--heading-font);
+}
+
 h1 {
   margin: 0 0 1rem;
-  font-size: 1.6rem;
+  font-size: 1.9rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
 }
 
 h2 {
@@ -63,16 +77,22 @@ button {
   cursor: pointer;
   min-height: 44px; /* comfortable to tap on a phone */
   padding: 0.5rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
+  border: 1px solid var(--field-border);
+  border-radius: 12px;
+  background: rgb(255 255 255 / 4%);
   color: inherit;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 button.primary {
   background: var(--primary);
   border-color: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
+  font-family: var(--heading-font);
   font-weight: 600;
 }
 
@@ -81,9 +101,23 @@ textarea {
   width: 100%;
   min-height: 44px;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   border-radius: 10px;
-  background: var(--surface);
+  background: var(--field);
+  color: inherit;
+}
+
+input[type='checkbox'] {
+  accent-color: var(--primary);
+}
+
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+a {
+  color: var(--primary);
 }
 
 .card {
@@ -92,9 +126,10 @@ textarea {
   gap: 0.75rem;
   margin-top: 1.5rem;
   padding: 1rem;
-  border-radius: 14px;
+  border: 1px solid var(--divider);
+  border-radius: 18px;
   background: var(--surface);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 22%);
 }
 
 /* Profiles screen */
@@ -126,7 +161,7 @@ textarea {
 }
 
 .profile-delete {
-  color: #c0392b;
+  color: var(--danger);
 }
 
 .avatar {
@@ -210,7 +245,7 @@ textarea {
 
 .toggle-option.selected {
   background: var(--primary);
-  color: #fff;
+  color: var(--on-primary);
 }
 
 .signed-in-as {
@@ -233,9 +268,9 @@ textarea {
   margin: 0 auto;
   padding: 0.6rem 0.75rem;
   border-radius: 12px;
-  background: var(--text);
+  background: #2b4bb5;
   color: #fff;
-  box-shadow: 0 4px 16px rgb(0 0 0 / 25%);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 45%);
 }
 
 .update-banner span {
@@ -245,6 +280,8 @@ textarea {
 
 button.go {
   width: 100%;
+  min-height: 54px;
+  border-radius: 999px;
   font-size: 1.2rem;
   overflow-wrap: anywhere; /* long template names wrap */
 }
@@ -267,9 +304,9 @@ button.cog {
   flex-direction: column;
   gap: 0.75rem;
   padding: 0.75rem;
-  border: 1px solid #c0392b;
+  border: 1px solid var(--danger);
   border-radius: 10px;
-  background: #fdf1ef;
+  background: rgb(255 143 133 / 10%);
 }
 
 .delete-warning[hidden] {
@@ -357,8 +394,8 @@ main.has-tabs {
   bottom: 0;
   left: 0;
   padding: 0.4rem 0.5rem calc(0.4rem + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--border);
-  background: var(--surface);
+  border-top: 1px solid var(--divider);
+  background: #0b101d;
 }
 
 .tabs {
@@ -367,9 +404,10 @@ main.has-tabs {
   gap: 0.25rem;
 }
 
-/* "Return to Template", above the tabs while a template workout is unfinished */
+/* "Return to Exercise Plan", above the tabs while a template workout is unfinished */
 .return-template {
   display: block;
+  border-radius: 999px;
   width: 100%;
   max-width: 528px;
   margin: 0.2rem auto 0.5rem;
@@ -399,7 +437,18 @@ body:has(.return-template) .update-banner {
 }
 
 .tab-icon {
-  font-size: 1.3rem;
+  width: 26px;
+  height: 26px;
+}
+
+.tab-icon,
+.icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .tab.active {
@@ -412,9 +461,10 @@ select {
   width: 100%;
   min-height: 44px;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--field-border);
   border-radius: 10px;
-  background: var(--surface);
+  background: var(--field);
+  color: inherit;
   font: inherit;
 }
 
@@ -434,7 +484,7 @@ select {
   padding: 0.4rem 0.4rem 0.4rem 0.75rem;
   border-radius: 10px;
   background: var(--surface);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  border: 1px solid var(--divider);
 }
 
 .exercise-name {
@@ -458,21 +508,13 @@ button.exercise-name::after {
   font-size: 1.4rem;
 }
 
-.badge {
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
-  background: var(--chip);
-  color: var(--muted);
-  font-size: 0.75rem;
-}
-
 button.danger {
-  color: #c0392b;
+  color: var(--danger);
 }
 
 .error {
   margin: 0;
-  color: #c0392b;
+  color: var(--danger);
 }
 
 .error:empty {
@@ -531,7 +573,7 @@ button.danger {
 
 .success {
   margin: 0;
-  color: #1e8e5a;
+  color: var(--success);
   font-weight: 600;
 }
 
@@ -556,7 +598,7 @@ button.danger {
   padding: 0.6rem 0.6rem 0.6rem 0.9rem;
   border-radius: 12px;
   background: var(--surface);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  border: 1px solid var(--divider);
 }
 
 .history-text {
@@ -613,7 +655,7 @@ button.danger {
   padding: 0.75rem;
   border-radius: 12px;
   background: var(--surface);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  border: 1px solid var(--divider);
   text-align: center;
 }
 
@@ -664,7 +706,9 @@ select {
 
 /* Respect "reduce motion" settings */
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     scroll-behavior: auto !important;
     transition: none !important;
     animation: none !important;
@@ -783,7 +827,7 @@ button.facebook {
 .timer-message {
   min-height: 1.4em;
   margin: 0;
-  color: #1e8e5a;
+  color: var(--success);
   font-weight: 700;
   text-align: center;
 }
@@ -793,7 +837,7 @@ button.facebook {
 }
 
 .timer-card.finished {
-  outline: 3px solid #1e8e5a;
+  outline: 3px solid var(--success);
 }
 
 .timer-controls {
@@ -901,7 +945,7 @@ textarea {
   padding: 0.6rem 0.6rem 0.6rem 0.9rem;
   border-radius: 12px;
   background: var(--surface);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  border: 1px solid var(--divider);
 }
 
 .template-text {
@@ -913,6 +957,87 @@ textarea {
   flex-direction: row;
   flex-wrap: wrap;
   justify-content: flex-end;
+}
+
+/* Templates page: the name with its exercises underneath */
+button.exercise-name .template-text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  overflow-wrap: anywhere;
+}
+
+.template-exercises {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+/* Started but not saved yet */
+.exercise-item.in-progress {
+  --muted: #4d3c08; /* darker small print, to read on yellow */
+  border-color: var(--highlight);
+  background: var(--highlight);
+  color: #211a04;
+}
+
+.in-progress .cog {
+  border-color: #7a5f0c;
+}
+
+.template-status {
+  font-size: 0.85rem;
+}
+
+/* "Exercise Plans" on Home: tap the heading to show or hide the plans */
+.plans {
+  display: block;
+  padding: 0;
+}
+
+.plans summary {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 54px;
+  padding: 0.75rem 1rem;
+  border-radius: 18px;
+  list-style: none; /* our own arrow instead of the browser's */
+  cursor: pointer;
+}
+
+.plans summary::-webkit-details-marker {
+  display: none;
+}
+
+.plans summary::after {
+  content: '›';
+  color: var(--muted);
+  font-size: 1.6rem;
+  line-height: 1;
+  transform: rotate(90deg);
+  transition: transform 0.15s;
+}
+
+.plans[open] summary::after {
+  transform: rotate(-90deg);
+}
+
+.plans h2 {
+  margin: 0;
+}
+
+.plans .exercise-list {
+  margin: 0;
+  padding: 0 1rem 1rem;
+}
+
+.plans .exercise-item {
+  background: var(--field);
+}
+
+.plans .exercise-item.in-progress {
+  background: var(--highlight);
 }
 
 .checklist {
@@ -1025,11 +1150,342 @@ textarea {
   flex-basis: 100%;
 }
 
-/* Palette accents */
-h1 {
-  color: var(--casal);
+.stat-value {
+  color: var(--primary);
+  font-family: var(--heading-font);
 }
 
-.stat-value {
-  color: var(--japonica);
+/* Home greeting: a bigger picture and name */
+main > h1:has(.profile-link) {
+  margin: 0.5rem 0 1.25rem;
+  font-size: 2.1rem;
+}
+
+.avatar {
+  box-shadow: 0 0 0 2px rgb(255 255 255 / 25%);
+}
+
+/* Icons on Home: beside headings, on buttons, and one per kind of exercise */
+.icon {
+  width: 22px;
+  height: 22px;
+}
+
+.icon-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.card > .icon-heading {
+  margin-bottom: 0; /* the card already spaces its contents */
+}
+
+.icon-heading .icon {
+  color: var(--primary);
+}
+
+.icon-heading.trophy .icon,
+.icon.trophy {
+  color: var(--highlight);
+}
+
+.icon-heading.bolt .icon,
+.icon.flame {
+  color: var(--flame);
+}
+
+button.with-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.icon-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.icon-row-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.icon-badge {
+  --tint: var(--primary);
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tint) 16%, transparent);
+  color: var(--tint);
+}
+
+.icon-badge.cardio {
+  --tint: var(--violet);
+}
+
+.icon-badge.bodyweight {
+  --tint: var(--success);
+}
+
+.new-best {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.05rem 0.55rem;
+  border-radius: 999px;
+  background: var(--highlight);
+  color: #211a04;
+  font-size: 0.72rem;
+  font-weight: 700;
+  vertical-align: 0.1em;
+}
+
+/* Home: the line under your name */
+.greeting {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.greeting-note {
+  color: var(--text-2);
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+
+/* Home: "This week" */
+.week-card {
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.week-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.week-head h2 {
+  margin: 0;
+}
+
+.week-count {
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+
+.week-strip {
+  display: flex;
+  justify-content: space-between;
+}
+
+.week-day {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.week-day.today {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.week-circle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(36px, 9vw); /* smaller on very small phones, so they never touch */
+  aspect-ratio: 1;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+}
+
+.week-day.today .week-circle {
+  border-color: var(--primary);
+}
+
+.week-circle.done {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.week-circle .icon {
+  stroke-width: 3;
+}
+
+.week-stats {
+  display: flex;
+  gap: 0.75rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--divider);
+}
+
+.week-stat {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.week-stat .icon {
+  width: 32px;
+  height: 32px;
+}
+
+.week-stat .stat-value {
+  color: var(--text);
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+/* Home before the first workout */
+.welcome {
+  align-items: center;
+  margin-bottom: 1rem;
+  padding: 1.5rem 1rem;
+  text-align: center;
+}
+
+.welcome-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.welcome-icon .icon {
+  width: 48px;
+  height: 48px;
+}
+
+.home .switch + .switch {
+  margin-top: 0.75rem;
+}
+
+/* Home: buttons press in slightly when tapped */
+.home button {
+  transition: transform 0.12s ease-out;
+}
+
+.home button:active {
+  transform: scale(0.97);
+}
+
+/* The light that sweeps across the main button */
+.home button.go {
+  position: relative;
+  overflow: hidden;
+}
+
+.home button.go::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 55%) 50%, transparent 65%);
+  content: '';
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+
+/* Home: everything below plays once, when you arrive on the page */
+.home.entering > * {
+  animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+}
+
+.home.entering > :nth-child(2) {
+  animation-delay: 0.07s;
+}
+
+.home.entering > :nth-child(3) {
+  animation-delay: 0.14s;
+}
+
+.home.entering > :nth-child(4) {
+  animation-delay: 0.21s;
+}
+
+.home.entering > :nth-child(n + 5) {
+  animation-delay: 0.28s;
+}
+
+.entering .week-circle.done {
+  animation: pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+  animation-delay: calc(0.25s + var(--i) * 0.07s);
+}
+
+.entering .icon.flame {
+  transform-origin: 50% 90%;
+  animation: flicker 0.7s ease-in-out 0.6s 2;
+}
+
+.entering button.go .icon,
+.entering .welcome-icon .icon {
+  animation: lift 0.8s ease-in-out 0.7s;
+}
+
+.entering button.go::after {
+  animation: sweep 0.9s ease-in-out 0.8s;
+}
+
+.entering .new-best {
+  animation: pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1) 0.7s backwards;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+
+@keyframes flicker {
+  30% {
+    transform: scale(1.12, 1.2) rotate(-4deg);
+  }
+  65% {
+    transform: scale(0.96, 1.08) rotate(4deg);
+  }
+}
+
+@keyframes lift {
+  25%,
+  75% {
+    transform: translateY(-4px) rotate(-10deg);
+  }
+  50% {
+    transform: translateY(1px) rotate(6deg);
+  }
+}
+
+@keyframes sweep {
+  to {
+    transform: translateX(100%);
+  }
 }

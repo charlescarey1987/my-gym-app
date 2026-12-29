@@ -3,19 +3,22 @@
 // and refreshing the page keeps you on the same screen.
 // Some screens also carry an id, e.g. "#workout/<template id>".
 
-export type Route = 'home' | 'log' | 'exercises' | 'progress' | 'stopwatch' | 'workout' | 'settings' | 'exercise-settings' | 'view' | 'admin'
+import type { IconName } from './icons.ts'
+
+export type Route = 'home' | 'log' | 'exercises' | 'templates' | 'progress' | 'stopwatch' | 'workout' | 'settings' | 'exercise-settings' | 'admin'
 
 // The screens that have a button on the tab bar ('log' is reached by tapping an
 // exercise, 'workout' is reached from a
 // template, 'settings' from a button at the bottom of Home, 'exercise-settings'
 // from the cog on an exercise, 'admin' from Home for administrators).
-export type TabRoute = Exclude<Route, 'log' | 'workout' | 'settings' | 'exercise-settings' | 'view' | 'admin'>
+export type TabRoute = Exclude<Route, 'log' | 'workout' | 'settings' | 'exercise-settings' | 'admin'>
 
-export const ROUTES: { route: TabRoute; label: string; icon: string }[] = [
-  { route: 'home', label: 'Home', icon: '🏠' },
-  { route: 'exercises', label: 'Exercises', icon: '🏋️' },
-  { route: 'progress', label: 'Progress', icon: '📈' },
-  { route: 'stopwatch', label: 'Stop Watch', icon: '⏱️' },
+export const ROUTES: { route: TabRoute; label: string; icon: IconName }[] = [
+  { route: 'home', label: 'Home', icon: 'home' },
+  { route: 'exercises', label: 'Exercises', icon: 'dumbbell' },
+  { route: 'templates', label: 'Exercise Plans', icon: 'clipboard' },
+  { route: 'progress', label: 'Progress', icon: 'chart' },
+  { route: 'stopwatch', label: 'Stop Watch', icon: 'stopwatch' },
 ]
 
 export interface CurrentRoute {
@@ -25,7 +28,7 @@ export interface CurrentRoute {
 
 export function getRoute(): CurrentRoute {
   const [name, rawParam] = location.hash.replace('#', '').split('/')
-  const known = name === 'log' || name === 'workout' || name === 'settings' || name === 'exercise-settings' || name === 'view' || name === 'admin' || ROUTES.some((r) => r.route === name)
+  const known = name === 'log' || name === 'workout' || name === 'settings' || name === 'exercise-settings' || name === 'admin' || ROUTES.some((r) => r.route === name)
   if (name === 'history') return { route: 'progress', param: null } // History is now part of Progress
   if (!known) return { route: 'home', param: null }
 

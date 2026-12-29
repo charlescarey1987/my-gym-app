@@ -105,15 +105,11 @@ export function parseBackup(fileText: string): BackupData | string {
     if (hasPin && (text(pinHash, 200) === null || text(pinSalt, 200) === null)) {
       return `${label} has an invalid PIN.`
     }
-    if (raw.shared !== undefined && typeof raw.shared !== 'boolean') {
-      return `${label} has an invalid sharing setting.`
-    }
     profiles.push({
       id,
       name,
       colour,
       ...(hasPin ? { pinHash: pinHash as string, pinSalt: pinSalt as string } : {}),
-      ...(raw.shared === false ? { shared: false } : {}),
       ...(photo ? { photo } : {}),
       ...(weightUnit ? { weightUnit } : {}),
       ...(distanceUnit ? { distanceUnit } : {}),
@@ -142,9 +138,9 @@ export function parseBackup(fileText: string): BackupData | string {
   const templates: Template[] = []
   const templateIds = new Set<string>()
   const rawTemplates: unknown = data.templates ?? []
-  if (!Array.isArray(rawTemplates)) return 'This backup has damaged workout templates.'
+  if (!Array.isArray(rawTemplates)) return 'This backup has damaged exercise plans.'
   for (const [i, raw] of rawTemplates.entries()) {
-    const label = `Template ${i + 1}`
+    const label = `Exercise plan ${i + 1}`
     if (!isRecord(raw)) return `${label} is damaged.`
     const id = text(raw.id)
     const profileId = text(raw.profileId)

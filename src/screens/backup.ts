@@ -4,6 +4,7 @@
 import { parseBackup } from '../backup.ts'
 import { todayLocal } from '../dates.ts'
 import { el } from '../dom.ts'
+import { iconHeading } from '../icons.ts'
 import { getAllData, replaceAllData } from '../storage.ts'
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024 // browsers only keep about 5 MB anyway
@@ -24,7 +25,7 @@ function downloadFile(filename: string, content: string): void {
 // `onDataChanged` runs after a successful import so the screen can redraw.
 export function renderBackupCard(container: HTMLElement, onDataChanged: () => void): void {
   const card = el('section', 'card')
-  card.append(el('h2', undefined, 'Backup'))
+  card.append(iconHeading('save', 'Backup'))
   card.append(
     el(
       'p',

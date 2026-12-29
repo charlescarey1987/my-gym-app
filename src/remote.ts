@@ -27,7 +27,6 @@ export function toRemote(table: SyncTable, row: unknown): RemoteRow {
         distance_unit: p.distanceUnit ?? null,
         pin_hash: p.pinHash ?? null,
         pin_salt: p.pinSalt ?? null,
-        shared: p.shared ?? true,
         deleted_at: null,
       }
     }
@@ -77,7 +76,6 @@ export function fromRemote(table: SyncTable, r: RemoteRow): { id: string } | nul
         p.pinHash = r.pin_hash
         p.pinSalt = r.pin_salt
       }
-      if (r.shared === false) p.shared = false
       return p
     }
     case 'exercises': {

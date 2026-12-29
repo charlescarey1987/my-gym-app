@@ -14,7 +14,7 @@ import {
   verifyPin,
 } from './pin.ts'
 import { fromRemote, toRemote, type RemoteRow } from './remote.ts'
-import { addProfile, getAllData, getPendingChanges, getProfiles, setProfilePin, setProfileShared } from './storage.ts'
+import { addProfile, getAllData, getPendingChanges, getProfiles, setProfilePin } from './storage.ts'
 
 function memoryStore() {
   const m = new Map<string, string>()
@@ -98,15 +98,6 @@ describe('guessing limit', () => {
 })
 
 describe('privacy settings', () => {
-  it('sharing is on unless turned off, and turning it on again leaves no trace', () => {
-    const p = addProfile('Sam', '#4f8cff')
-    expect(getProfiles()[0].shared).toBeUndefined()
-    setProfileShared(p.id, false)
-    expect(getProfiles()[0].shared).toBe(false)
-    setProfileShared(p.id, true)
-    expect('shared' in getProfiles()[0]).toBe(false)
-  })
-
   it('sets and removes a PIN, and queues the change for upload', async () => {
     const p = addProfile('Sam', '#4f8cff')
     setProfilePin(p.id, await createPin('1234'))
@@ -118,7 +109,7 @@ describe('privacy settings', () => {
   })
 
   it('privacy settings survive being synced', async () => {
-    const p = { ...addProfile('Sam', '#4f8cff'), ...(await createPin('1234')), shared: false }
+    const p = { ...addProfile('Sam', '#4f8cff'), ...(await createPin('1234')) }
     expect(fromRemote('profiles', toRemote('profiles', p) as RemoteRow)).toEqual(p)
     const open = addProfile('Alex', '#ff6b6b')
     expect(fromRemote('profiles', toRemote('profiles', open) as RemoteRow)).toEqual(open)
@@ -127,18 +118,18 @@ describe('privacy settings', () => {
   it('privacy settings survive a backup and restore', async () => {
     const p = addProfile('Sam', '#4f8cff')
     setProfilePin(p.id, await createPin('1234'))
-    setProfileShared(p.id, false)
     const restored = parseBackup(JSON.stringify(getAllData()))
     expect(typeof restored).toBe('object')
     if (typeof restored === 'string') return
     expect(restored.profiles[0]).toEqual(getProfiles()[0])
   })
 
-  it('rejects a backup with a damaged PIN or sharing setting', () => {
+  it('rejects a backup with a damaged PIN', () => {
     const base = { app: 'gym-buddy', version: 1, exportedAt: 'x', exercises: [], entries: [], templates: [] }
     const profile = { id: 'p', name: 'Sam', colour: '#4f8cff' }
     expect(typeof parseBackup(JSON.stringify({ ...base, profiles: [{ ...profile, pinHash: 'x' }] }))).toBe('string')
-    expect(typeof parseBackup(JSON.stringify({ ...base, profiles: [{ ...profile, shared: 'no' }] }))).toBe('string')
+    // Older backups also say whether the profile was shared. That is now ignored.
+    expect(parseBackup(JSON.stringify({ ...base, profiles: [{ ...profile, shared: false }] }))).toMatchObject({ profiles: [profile] })
     expect(typeof parseBackup(JSON.stringify({ ...base, profiles: [profile] }))).toBe('object')
   })
 })

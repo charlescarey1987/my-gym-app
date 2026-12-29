@@ -17,7 +17,7 @@ describe('getRoute', () => {
   })
 
   it('knows each tab, and the log screen', () => {
-    for (const route of ['home', 'log', 'exercises', 'progress', 'stopwatch']) {
+    for (const route of ['home', 'log', 'exercises', 'templates', 'progress', 'stopwatch']) {
       fakeLocation.hash = `#${route}`
       expect(getRoute()).toEqual({ route, param: null })
     }
@@ -26,6 +26,11 @@ describe('getRoute', () => {
   it('sends the old History address to Progress', () => {
     fakeLocation.hash = '#history'
     expect(getRoute()).toEqual({ route: 'progress', param: null })
+  })
+
+  it('sends the old address for viewing another profile to Home', () => {
+    fakeLocation.hash = '#view/abc'
+    expect(getRoute()).toEqual({ route: 'home', param: null })
   })
 
   it('knows the settings screen, which is not a tab', () => {

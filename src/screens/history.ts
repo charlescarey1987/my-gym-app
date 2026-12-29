@@ -10,7 +10,6 @@ import { createEntryEditor } from './edit-entry.ts'
 
 export interface HistoryOptions {
   nameOf: (exerciseId: string) => string
-  readOnly: boolean // true when looking at someone else's workouts: no Edit or Delete
   onPick?: (exerciseId: string) => void // tapping an exercise's name; leave out for plain names
   onChange: () => void // something was edited or deleted: redraw the page
 }
@@ -19,7 +18,7 @@ export function renderHistoryList(
   container: HTMLElement,
   profile: Profile,
   entries: Entry[], // newest first
-  { nameOf, readOnly, onPick, onChange }: HistoryOptions,
+  { nameOf, onPick, onChange }: HistoryOptions,
 ): void {
   const units = unitsOf(profile)
   let day = ''
@@ -49,31 +48,29 @@ export function renderHistoryList(
     if (entry.notes) text.append(el('div', 'history-notes', entry.notes))
     item.append(text)
 
-    if (!readOnly) {
-      const label = `${name} entry from ${formatDate(entry.date)}`
+    const label = `${name} entry from ${formatDate(entry.date)}`
 
-      // Edit swaps this entry for an inline form. Save or Cancel redraws the page.
-      const edit = el('button', undefined, 'Edit')
-      edit.setAttribute('aria-label', `Edit ${label}`)
-      edit.addEventListener('click', () => {
-        const editor = createEntryEditor(entry, name, profile, onChange)
-        item.classList.add('editing')
-        item.replaceChildren(editor)
-        editor.querySelector('input')?.focus()
-      })
+    // Edit swaps this entry for an inline form. Save or Cancel redraws the page.
+    const edit = el('button', undefined, 'Edit')
+    edit.setAttribute('aria-label', `Edit ${label}`)
+    edit.addEventListener('click', () => {
+      const editor = createEntryEditor(entry, name, profile, onChange)
+      item.classList.add('editing')
+      item.replaceChildren(editor)
+      editor.querySelector('input')?.focus()
+    })
 
-      const remove = el('button', 'danger', 'Delete')
-      remove.setAttribute('aria-label', `Delete ${label}`)
-      remove.addEventListener('click', () => {
-        if (!confirm('Delete this entry? This cannot be undone.')) return
-        deleteEntry(entry.id)
-        onChange()
-      })
+    const remove = el('button', 'danger', 'Delete')
+    remove.setAttribute('aria-label', `Delete ${label}`)
+    remove.addEventListener('click', () => {
+      if (!confirm('Delete this entry? This cannot be undone.')) return
+      deleteEntry(entry.id)
+      onChange()
+    })
 
-      const actions = el('div', 'entry-actions')
-      actions.append(edit, remove)
-      item.append(actions)
-    }
+    const actions = el('div', 'entry-actions')
+    actions.append(edit, remove)
+    item.append(actions)
     list.append(item)
   }
 }

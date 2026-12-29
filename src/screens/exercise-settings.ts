@@ -72,7 +72,7 @@ export function renderExerciseSettings(container: HTMLElement, exerciseId: strin
   // --- Delete (two steps) ---
   renderDeleteCard(container, {
     title: 'Delete exercise',
-    hint: 'Removes this exercise from the app and from any templates.',
+    hint: 'Removes this exercise from the app and from any exercise plans.',
     buttonLabel: 'Delete exercise',
     warning: 'Are you sure you want to delete this? Deleting will remove all user data related to the exercise',
     onConfirm: () => {

@@ -1,5 +1,8 @@
+import '@fontsource/poppins/latin-600.css'
+import '@fontsource/poppins/latin-700.css'
 import './style.css'
 import { el } from './dom.ts'
+import { renderIcon } from './icons.ts'
 import { getRoute, navigate, onRouteChange, ROUTES } from './router.ts'
 import { getAccess, onAccessChange } from './access.ts'
 import { renderAdmin } from './screens/admin.ts'
@@ -17,9 +20,9 @@ import { COLOURS, renderProfiles } from './screens/profiles.ts'
 import { renderProfileSettings } from './screens/profile-settings.ts'
 import { renderProgress } from './screens/progress.ts'
 import { renderStopwatchScreen } from './screens/stopwatch.ts'
+import { renderTemplatesPage } from './screens/templates-page.ts'
 import { renderWorkout } from './screens/workout.ts'
 import { renderPinGate } from './screens/pin-gate.ts'
-import { renderViewProfile } from './screens/view-profile.ts'
 import { lockAll, needsPin } from './pin.ts'
 import { initUpdateBanner } from './update-banner.ts'
 import { decideStart } from './start-profile.ts'
@@ -67,10 +70,24 @@ function openStartProfile(): 'open' | 'wait' | 'pick' {
   return 'open'
 }
 
+// Home plays its entrance animation when you arrive on it, but not when it is
+// only redrawn (e.g. after a sync). Opening the app can draw it twice in a row,
+// so a redraw straight after arriving still counts as arriving.
+let lastScreen = ''
+let arrivedAt = 0
+
+function justArrived(screen: string): boolean {
+  if (screen !== lastScreen) arrivedAt = performance.now()
+  lastScreen = screen
+  return performance.now() - arrivedAt < 300
+}
+
 // Draws the whole app. Runs on start, and again whenever the profile or
 // screen changes.
 function render(): void {
   waitingForSync = false
+  const previousScreen = lastScreen
+  lastScreen = '' // stays empty on the screens shown before a profile is open
 
   // Came from a "reset your password" email: choose a new password first.
   if (isRecovering()) {
@@ -149,10 +166,12 @@ function render(): void {
 
   const { route, param } = getRoute()
   main.classList.add('has-tabs')
+  lastScreen = previousScreen
+  const arrived = justArrived(`${profile.id}/${route}/${param ?? ''}`)
 
   switch (route) {
     case 'home':
-      renderHome(main, profile, render)
+      renderHome(main, profile, render, arrived)
       break
     case 'log':
       renderLog(main, profile, param)
@@ -169,8 +188,8 @@ function render(): void {
     case 'exercise-settings':
       renderExerciseSettings(main, param)
       break
-    case 'view':
-      renderViewProfile(main, profile, param)
+    case 'templates':
+      renderTemplatesPage(main, profile)
       break
     case 'progress':
       renderProgress(main, profile)
@@ -186,12 +205,12 @@ function render(): void {
   // Bottom tab bar
   const nav = el('nav', 'tabs')
   nav.setAttribute('aria-label', 'Main')
-  // Logging, a workout and an exercise's settings count as part of Exercises; Settings and Administrator as part of Home.
+  // Logging and an exercise's settings count as part of Exercises; a workout as part of Templates; Settings and Administrator as part of Home.
   const activeTab =
-    route === 'settings' || route === 'view' || route === 'admin' ? 'home' : route === 'log' || route === 'workout' || route === 'exercise-settings' ? 'exercises' : route
+    route === 'settings' || route === 'admin' ? 'home' : route === 'workout' ? 'templates' : route === 'log' || route === 'exercise-settings' ? 'exercises' : route
   for (const item of ROUTES) {
     const tab = el('button', 'tab')
-    tab.append(el('span', 'tab-icon', item.icon), el('span', undefined, item.label))
+    tab.append(renderIcon(item.icon), el('span', undefined, item.label))
     if (item.route === activeTab) {
       tab.classList.add('active')
       tab.setAttribute('aria-current', 'page')
@@ -205,7 +224,7 @@ function render(): void {
   updateReturnButton()
 }
 
-// Shows "Return to Template" above the tab bar while a template workout is part
+// Shows "Return to Exercise Plan" above the tab bar while a template workout is part
 // filled in, on every page except that template's own.
 function updateReturnButton(): void {
   document.querySelector('.return-template')?.remove()
@@ -216,8 +235,8 @@ function updateReturnButton(): void {
   const { route, param } = getRoute()
   if (route === 'workout' && param === template.id) return
 
-  const button = el('button', 'primary return-template', 'Return to Template')
-  button.setAttribute('aria-label', `Return to Template: ${template.name}`)
+  const button = el('button', 'primary return-template', 'Return to Exercise Plan')
+  button.setAttribute('aria-label', `Return to Exercise Plan: ${template.name}`)
   button.addEventListener('click', () => navigate('workout', template.id))
   bar.prepend(button)
 }

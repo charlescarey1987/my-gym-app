@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daysAgo } from './dates.ts'
+import { daysAgo, weekOf } from './dates.ts'
 
 describe('daysAgo', () => {
   const from = new Date(2026, 11, 20) // 20 Dec 2026
@@ -19,5 +19,14 @@ describe('daysAgo', () => {
 
   it('handles leap days', () => {
     expect(daysAgo(1, new Date(2028, 2, 1))).toBe('2028-02-29')
+  })
+})
+
+describe('weekOf', () => {
+  const week = ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']
+
+  it('runs Monday to Sunday, whichever day it is asked on', () => {
+    expect(weekOf(new Date(2026, 11, 28))).toEqual(week)
+    expect(weekOf(new Date(2027, 0, 3))).toEqual(week)
   })
 })

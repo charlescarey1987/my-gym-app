@@ -1,9 +1,8 @@
-// The "Privacy" card on Settings: an optional PIN for this profile, and whether
-// other profiles may view its workouts (read-only).
+// The "Privacy" card on Settings: an optional PIN for this profile.
 
 import { el } from '../dom.ts'
 import { createPin, markLocked, markUnlocked, PIN_PATTERN, PIN_RULE, verifyPin } from '../pin.ts'
-import { getProfiles, setProfilePin, setProfileShared } from '../storage.ts'
+import { getProfiles, setProfilePin } from '../storage.ts'
 import type { Profile } from '../types.ts'
 
 function pinInput(label: string): HTMLInputElement {
@@ -20,23 +19,6 @@ function pinInput(label: string): HTMLInputElement {
 export function renderPrivacyCard(container: HTMLElement, profile: Profile): void {
   const card = el('section', 'card')
   card.append(el('h2', undefined, 'Privacy'))
-
-  // --- Sharing ---
-  const share = el('label', 'skip-toggle')
-  const box = el('input')
-  box.type = 'checkbox'
-  box.checked = profile.shared !== false
-  box.addEventListener('change', () => {
-    setProfileShared(profile.id, box.checked)
-    shareHint.textContent = box.checked
-      ? 'Other profiles can view your workouts, but not change them.'
-      : 'Other profiles cannot see your workouts.'
-  })
-  share.append(box, el('span', undefined, 'Let other profiles view my workouts'))
-  const shareHint = el('p', 'hint', box.checked
-    ? 'Other profiles can view your workouts, but not change them.'
-    : 'Other profiles cannot see your workouts.')
-  card.append(share, shareHint)
 
   // --- PIN (redrawn after each change) ---
   const pinArea = el('div')

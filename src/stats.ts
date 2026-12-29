@@ -1,6 +1,7 @@
 // Pure calculation helpers for the progress charts. They only take data in and
 // give numbers back (no screen or storage code), which makes them easy to test.
 
+import { weekOf } from './dates.ts'
 import { toSetReps, toSets, type BodyweightEntry, type CardioEntry, type Entry, type WeightsEntry } from './types.ts'
 
 export interface DayPoint {
@@ -171,6 +172,18 @@ export function personalBests(entries: Entry[]): PersonalBest[] {
 export function daysTrained(entries: Entry[], since?: string): number {
   const days = new Set(entries.filter((e) => !since || e.date >= since).map((e) => e.date))
   return days.size
+}
+
+// How many weeks in a row (Monday to Sunday) have at least one workout. A week
+// that has only just started doesn't break the streak before it has a workout.
+export function weekStreak(entries: Entry[], today: Date = new Date()): number {
+  const days = new Set(entries.map((e) => e.date))
+  const trainedInWeek = (weeksAgo: number): boolean =>
+    weekOf(new Date(today.getFullYear(), today.getMonth(), today.getDate() - weeksAgo * 7)).some((d) => days.has(d))
+
+  let streak = trainedInWeek(0) ? 1 : 0
+  for (let week = 1; trainedInWeek(week); week++) streak++
+  return streak
 }
 
 // 5.5 -> "5:30" (minutes:seconds per km)
