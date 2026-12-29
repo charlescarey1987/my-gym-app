@@ -18,6 +18,7 @@ import {
   getProfiles,
   getRestSeconds,
   getTemplates,
+  getUnfinishedTemplate,
   renameExercise,
   replaceAllData,
   setActiveProfileId,
@@ -555,6 +556,25 @@ describe('unsaved template workouts', () => {
     expect(getDraft('p1', 't2')).toBeNull()
     setDraft('p1', 't1', null)
     expect(getDraft('p1', 't1')).toBeNull()
+  })
+  it('getUnfinishedTemplate finds the latest one that still exists, for that profile only', () => {
+    const me = addProfile('Sam', '#4f8cff')
+    const other = addProfile('Alex', '#ff6b6b')
+    const exercise = getExercises()[0].id
+    addTemplate(me.id, 'Push day', [exercise])
+    addTemplate(me.id, 'Leg day', [exercise])
+    const [push, legs] = getTemplates(me.id)
+    expect(getUnfinishedTemplate(me.id)).toBeNull()
+    setDraft(me.id, push.id, draft)
+    setDraft(me.id, legs.id, draft)
+    expect(getUnfinishedTemplate(me.id)?.id).toBe(legs.id)
+    setDraft(me.id, push.id, draft) // typed in again
+    expect(getUnfinishedTemplate(me.id)?.id).toBe(push.id)
+    expect(getUnfinishedTemplate(other.id)).toBeNull()
+    deleteTemplate(push.id)
+    expect(getUnfinishedTemplate(me.id)?.id).toBe(legs.id)
+    setDraft(me.id, legs.id, null) // saved
+    expect(getUnfinishedTemplate(me.id)).toBeNull()
   })
   it('are all forgotten on sign-out, and damaged data is ignored', () => {
     setDraft('p1', 't1', draft)

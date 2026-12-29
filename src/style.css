@@ -351,17 +351,36 @@ main.has-tabs {
   padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)); /* clear of the tab bar */
 }
 
-.tabs {
+.bottom-bar {
   position: fixed;
   right: 0;
   bottom: 0;
   left: 0;
-  display: flex;
-  justify-content: center;
-  gap: 0.25rem;
   padding: 0.4rem 0.5rem calc(0.4rem + env(safe-area-inset-bottom));
   border-top: 1px solid var(--border);
   background: var(--surface);
+}
+
+.tabs {
+  display: flex;
+  justify-content: center;
+  gap: 0.25rem;
+}
+
+/* "Return to Template", above the tabs while a template workout is unfinished */
+.return-template {
+  display: block;
+  width: 100%;
+  max-width: 528px;
+  margin: 0.2rem auto 0.5rem;
+}
+
+main.has-tabs:has(+ .bottom-bar .return-template) {
+  padding-bottom: calc(9rem + env(safe-area-inset-bottom));
+}
+
+body:has(.return-template) .update-banner {
+  bottom: calc(8.5rem + env(safe-area-inset-bottom));
 }
 
 .tab {

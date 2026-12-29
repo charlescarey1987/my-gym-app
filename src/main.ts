@@ -32,6 +32,8 @@ import {
   getProfiles,
   getSyncCursor,
   getSyncUser,
+  getUnfinishedTemplate,
+  onLocalChange,
   setActiveProfileId,
 } from './storage.ts'
 
@@ -201,7 +203,27 @@ function render(): void {
     tab.addEventListener('click', () => navigate(item.route))
     nav.append(tab)
   }
-  app.append(nav)
+  const bar = el('div', 'bottom-bar')
+  bar.append(nav)
+  app.append(bar)
+  updateReturnButton()
+}
+
+// Shows "Return to Template" above the tab bar while a template workout is part
+// filled in, on every page except that template's own.
+function updateReturnButton(): void {
+  document.querySelector('.return-template')?.remove()
+  const profileId = getActiveProfileId()
+  const bar = document.querySelector('.bottom-bar')
+  const template = profileId && bar ? getUnfinishedTemplate(profileId) : null
+  if (!bar || !template) return
+  const { route, param } = getRoute()
+  if (route === 'workout' && param === template.id) return
+
+  const button = el('button', 'primary return-template', 'Return to Template')
+  button.setAttribute('aria-label', `Return to Template: ${template.name}`)
+  button.addEventListener('click', () => navigate('workout', template.id))
+  bar.prepend(button)
 }
 
 // Changes that arrive from another device redraw the screen, unless you are in
@@ -236,6 +258,7 @@ onAccessChange(() => {
   else render()
 })
 onRouteChange(render)
+onLocalChange(updateReturnButton) // e.g. that template was just deleted
 render()
 startSync(renderUnlessTyping)
 initUpdateBanner()

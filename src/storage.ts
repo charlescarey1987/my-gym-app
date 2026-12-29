@@ -144,13 +144,23 @@ export function getDraft(profileId: string, templateId: string): WorkoutDraft | 
 // Pass null to forget the draft (the workout was saved, or started again).
 export function setDraft(profileId: string, templateId: string, draft: WorkoutDraft | null): void {
   const drafts = loadDrafts()
-  if (draft) drafts[`${profileId}:${templateId}`] = draft
-  else delete drafts[`${profileId}:${templateId}`]
+  delete drafts[`${profileId}:${templateId}`]
+  if (draft) drafts[`${profileId}:${templateId}`] = draft // added at the end: the latest is always last
   try {
     localStorage.setItem(KEYS.drafts, JSON.stringify(drafts))
   } catch {
     // Out of space: typing must still work, it just won't be remembered.
   }
+}
+
+// The template this profile was filling in most recently and hasn't saved, if any.
+export function getUnfinishedTemplate(profileId: string): Template | null {
+  const templates = getTemplates(profileId)
+  for (const key of Object.keys(loadDrafts()).reverse()) {
+    const template = templates.find((t) => key === `${profileId}:${t.id}`)
+    if (template) return template
+  }
+  return null
 }
 
 // Forget every draft (used when signing out).
