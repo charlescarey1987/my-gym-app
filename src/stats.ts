@@ -1,7 +1,7 @@
 // Pure calculation helpers for the progress charts. They only take data in and
 // give numbers back (no screen or storage code), which makes them easy to test.
 
-import type { BodyweightEntry, CardioEntry, Entry, WeightsEntry } from './types.ts'
+import { toSets, type BodyweightEntry, type CardioEntry, type Entry, type WeightsEntry } from './types.ts'
 
 export interface DayPoint {
   date: string // YYYY-MM-DD
@@ -56,9 +56,9 @@ export function heaviestByDay(entries: WeightsEntry[]): DayPoint[] {
   return byDay(entries, (day) => Math.max(...day.map((e) => e.weightKg)))
 }
 
-// Weights: total volume each day = weight x reps x sets, added up.
+// Weights: total volume each day = weight x reps for every set, added up.
 export function volumeByDay(entries: WeightsEntry[]): DayPoint[] {
-  return byDay(entries, (day) => day.reduce((sum, e) => sum + e.weightKg * e.reps * e.sets, 0))
+  return byDay(entries, (day) => day.reduce((sum, e) => sum + toSets(e).reduce((total, s) => total + s.weightKg * s.reps, 0), 0))
 }
 
 // Body weight: total reps completed each day (reps x sets, added up).

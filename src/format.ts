@@ -15,14 +15,27 @@ export function formatDate(isoDate: string): string {
   })
 }
 
-// "60 kg x 8 reps x 3 sets" or "5 km in 30 min - difficulty setting 6",
+function countSets(sets: number): string {
+  return `${sets} ${sets === 1 ? 'set' : 'sets'}`
+}
+
+// "60 kg x 8 reps x 3 sets", "60 kg x 10, 8 reps (2 sets)",
+// "60 kg x 10, 70 kg x 8 (2 sets)" or "5 km in 30 min - difficulty setting 6",
 // shown in the person's own units.
 export function describeEntry(entry: Entry, units: Units): string {
   if (entry.type === 'cardio') {
     return `${formatDistance(entry.distanceKm, units.distance)} in ${entry.durationMin} min - difficulty setting ${entry.difficulty}`
   }
   if (entry.type === 'bodyweight') {
-    return `${entry.reps} reps x ${entry.sets} sets (${entry.reps * entry.sets} total)`
+    return `${entry.reps} reps x ${countSets(entry.sets)} (${entry.reps * entry.sets} total)`
   }
-  return `${formatWeight(entry.weightKg, units.weight)} x ${entry.reps} reps x ${entry.sets} sets`
+  const weight = formatWeight(entry.weightKg, units.weight)
+  if (entry.setDetails) {
+    const sameWeight = entry.setDetails.every((s) => s.weightKg === entry.weightKg)
+    const list = sameWeight
+      ? `${weight} x ${entry.setDetails.map((s) => s.reps).join(', ')} reps`
+      : entry.setDetails.map((s) => `${formatWeight(s.weightKg, units.weight)} x ${s.reps}`).join(', ')
+    return `${list} (${countSets(entry.sets)})`
+  }
+  return `${weight} x ${entry.reps} reps x ${countSets(entry.sets)}`
 }

@@ -70,6 +70,8 @@ export function createEntryEditor(
     // The values always match the entry's own type, because the boxes were
     // built from it, so this combination is safe.
     const updated = { ...entry, ...values, date: dateInput.value } as Entry
+    // All sets are now the same: drop the old list.
+    if (updated.type === 'weights' && !('setDetails' in values)) delete updated.setDetails
     const notes = notesInput.value.trim()
     if (notes) updated.notes = notes
     else delete updated.notes

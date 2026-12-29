@@ -63,12 +63,53 @@ export interface CardioEntry extends EntryBase {
   difficulty: number // the machine's difficulty setting, 1 to MAX_DIFFICULTY
 }
 
-// One weights exercise: e.g. 60 kg x 8 reps x 3 sets.
+// One set of a weights exercise.
+export interface WeightsSet {
+  weightKg: number
+  reps: number
+}
+
+// One weights exercise: e.g. 60 kg x 8 reps x 3 sets. When the sets were not all
+// the same, `setDetails` lists each one, and `weightKg` and `reps` are those of
+// the heaviest set.
 export interface WeightsEntry extends EntryBase {
   type: 'weights'
   weightKg: number
   reps: number
   sets: number
+  setDetails?: WeightsSet[] // missing means every set was the same
+}
+
+type SavedSets = Pick<WeightsEntry, 'weightKg' | 'reps' | 'sets' | 'setDetails'>
+
+function heaviestSet(list: WeightsSet[]): WeightsSet {
+  return list.reduce((best, set) => (set.weightKg > best.weightKg ? set : best))
+}
+
+// Each set -> the fields to save. (Needs at least one set.)
+export function fromSets(list: WeightsSet[]): SavedSets {
+  const same = list.every((s) => s.weightKg === list[0].weightKg && s.reps === list[0].reps)
+  return { ...heaviestSet(list), sets: list.length, ...(same ? {} : { setDetails: list }) }
+}
+
+// Each set of a saved entry, in order.
+export function toSets(entry: SavedSets): WeightsSet[] {
+  return entry.setDetails ?? Array.from({ length: entry.sets }, () => ({ weightKg: entry.weightKg, reps: entry.reps }))
+}
+
+// Checks a list of sets from a file or the online database. Returns null if it is
+// damaged or doesn't fit the rest of its entry.
+export function parseSetDetails(value: unknown, entry: SavedSets): WeightsSet[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length !== entry.sets) return null
+  const list: WeightsSet[] = []
+  for (const raw of value as unknown[]) {
+    const { weightKg, reps } = (raw ?? {}) as Record<string, unknown>
+    if (typeof weightKg !== 'number' || !Number.isFinite(weightKg) || weightKg < 0) return null
+    if (typeof reps !== 'number' || !Number.isInteger(reps) || reps < 1) return null
+    list.push({ weightKg, reps })
+  }
+  const top = heaviestSet(list)
+  return top.weightKg === entry.weightKg && top.reps === entry.reps ? list : null
 }
 
 // One body weight exercise (no added weight): e.g. 10 reps x 3 sets of push-ups.

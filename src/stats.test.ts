@@ -15,7 +15,7 @@ import {
   totalReps,
   volumeByDay,
 } from './stats.ts'
-import type { BodyweightEntry, CardioEntry, WeightsEntry } from './types.ts'
+import { fromSets, type BodyweightEntry, type CardioEntry, type WeightsEntry } from './types.ts'
 
 let counter = 0
 function weights(date: string, weightKg: number, reps: number, sets: number): WeightsEntry {
@@ -42,6 +42,11 @@ describe('lastWorkout', () => {
 })
 
 describe('weights stats', () => {
+  it('uses every set when they differ', () => {
+    const entry = { ...weights('2026-12-05', 0, 1, 1), ...fromSets([{ weightKg: 50, reps: 10 }, { weightKg: 60, reps: 8 }]) }
+    expect(volumeByDay([entry])).toEqual([{ date: '2026-12-05', value: 980 }])
+    expect(heaviestByDay([entry])).toEqual([{ date: '2026-12-05', value: 60 }])
+  })
   it('heaviestByDay takes the heaviest weight of each day, oldest day first', () => {
     const entries = [
       weights('2026-12-05', 70, 5, 3),

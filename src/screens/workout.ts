@@ -56,21 +56,16 @@ function buildSection(exercise: Exercise, last: Entry | undefined, units: Units)
   return { exercise, element, skip, fields, notes }
 }
 
-// The number boxes of one exercise, in order.
-function inputsOf(section: Section): HTMLInputElement[] {
-  return section.fields.elements.map((e) => e.querySelector('input')!)
-}
-
 function readDraft(date: string, units: Units, sections: Section[]): WorkoutDraft {
   const exercises: WorkoutDraft['exercises'] = {}
   for (const s of sections) {
     exercises[s.exercise.id] = {
-      values: inputsOf(s).map((input) => input.value),
+      values: s.fields.getTexts(),
       notes: s.notes.value,
       skipped: s.skip.checked,
     }
   }
-  return { date, units, exercises }
+  return { date, units, setBoxes: true, exercises }
 }
 
 // Puts back what was typed before. An exercise added to the template since then
@@ -79,19 +74,25 @@ function applyDraft(draft: WorkoutDraft, units: Units, sections: Section[]): voi
   for (const s of sections) {
     const saved = draft.exercises[s.exercise.id]
     if (!saved) continue
-    inputsOf(s).forEach((input, i) => {
-      let text = saved.values[i] ?? ''
-      // The first box is the weight or distance: convert it if the person has
-      // switched units since typing it.
-      if (i === 0 && text !== '') {
-        if (s.exercise.type === 'weights' && draft.units.weight !== units.weight) {
-          text = String(round2(kgToUnit(unitToKg(Number(text), draft.units.weight), units.weight)))
-        } else if (s.exercise.type === 'cardio' && draft.units.distance !== units.distance) {
-          text = String(round2(kmToUnit(unitToKm(Number(text), draft.units.distance), units.distance)))
-        }
+    let texts = saved.values
+    // Typed before each set had its own boxes: [weight, reps, sets] -> that many sets.
+    if (s.exercise.type === 'weights' && !draft.setBoxes) {
+      const [weight = '', reps = '', sets = ''] = texts
+      const count = Math.min(Math.max(Math.floor(Number(sets)) || 1, 1), 50)
+      texts = Array.from({ length: count }, () => [weight, reps]).flat()
+    }
+    // Convert weights and distances if the person has switched units since typing them.
+    texts = texts.map((text, i) => {
+      if (text === '') return text
+      if (s.exercise.type === 'weights' && i % 2 === 0 && draft.units.weight !== units.weight) {
+        return String(round2(kgToUnit(unitToKg(Number(text), draft.units.weight), units.weight)))
       }
-      input.value = text
+      if (s.exercise.type === 'cardio' && i === 0 && draft.units.distance !== units.distance) {
+        return String(round2(kmToUnit(unitToKm(Number(text), draft.units.distance), units.distance)))
+      }
+      return text
     })
+    s.fields.setTexts(texts)
     s.notes.value = saved.notes
     if (saved.skipped) {
       s.skip.checked = true

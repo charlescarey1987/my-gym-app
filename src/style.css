@@ -479,6 +479,32 @@ button.danger {
   gap: 0.75rem;
 }
 
+/* Weights: "Set 1", then its Weight and Reps boxes side by side */
+.sets {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.set-name {
+  margin-bottom: 0.3rem;
+  font-weight: 700;
+}
+
+.set-boxes {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.set-boxes .field {
+  flex: 1;
+  min-width: 0;
+}
+
+.set-boxes input {
+  width: 100%;
+}
+
 .card .hint {
   margin: 0;
   font-size: 0.9rem;

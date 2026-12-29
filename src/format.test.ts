@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { describeEntry } from './format.ts'
-import type { Entry } from './types.ts'
+import { fromSets, type Entry } from './types.ts'
 
 const base = { id: 'x', profileId: 'p', exerciseId: 'e', date: '2026-12-20' }
 const metric = { weight: 'kg', distance: 'km' } as const
@@ -11,6 +11,15 @@ describe('describeEntry', () => {
     const entry: Entry = { ...base, type: 'weights', weightKg: 60, reps: 8, sets: 3 }
     expect(describeEntry(entry, metric)).toBe('60 kg x 8 reps x 3 sets')
     expect(describeEntry(entry, imperial)).toBe('132.28 lb x 8 reps x 3 sets')
+  })
+
+  it('lists each set when they were different, and says "1 set"', () => {
+    const sameWeight: Entry = { ...base, type: 'weights', ...fromSets([{ weightKg: 60, reps: 10 }, { weightKg: 60, reps: 8 }]) }
+    expect(describeEntry(sameWeight, metric)).toBe('60 kg x 10, 8 reps (2 sets)')
+    const different: Entry = { ...base, type: 'weights', ...fromSets([{ weightKg: 60, reps: 10 }, { weightKg: 70, reps: 8 }]) }
+    expect(describeEntry(different, metric)).toBe('60 kg x 10, 70 kg x 8 (2 sets)')
+    expect(describeEntry(different, imperial)).toBe('132.28 lb x 10, 154.32 lb x 8 (2 sets)')
+    expect(describeEntry({ ...base, type: 'weights', weightKg: 60, reps: 8, sets: 1 }, metric)).toBe('60 kg x 8 reps x 1 set')
   })
 
   it('describes a cardio entry in the profile\'s distance unit', () => {
