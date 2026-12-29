@@ -3,13 +3,13 @@
 // and refreshing the page keeps you on the same screen.
 // Some screens also carry an id, e.g. "#workout/<template id>".
 
-export type Route = 'home' | 'log' | 'exercises' | 'history' | 'progress' | 'stopwatch' | 'workout' | 'settings' | 'exercise-settings' | 'view'
+export type Route = 'home' | 'log' | 'exercises' | 'history' | 'progress' | 'stopwatch' | 'workout' | 'settings' | 'exercise-settings' | 'view' | 'admin'
 
 // The screens that have a button on the tab bar ('log' is reached by tapping an
 // exercise, 'workout' is reached from a
 // template, 'settings' from a button at the bottom of Home, 'exercise-settings'
-// from the cog on an exercise).
-export type TabRoute = Exclude<Route, 'log' | 'workout' | 'settings' | 'exercise-settings' | 'view'>
+// from the cog on an exercise, 'admin' from Home for administrators).
+export type TabRoute = Exclude<Route, 'log' | 'workout' | 'settings' | 'exercise-settings' | 'view' | 'admin'>
 
 export const ROUTES: { route: TabRoute; label: string; icon: string }[] = [
   { route: 'home', label: 'Home', icon: '🏠' },
@@ -26,7 +26,7 @@ export interface CurrentRoute {
 
 export function getRoute(): CurrentRoute {
   const [name, rawParam] = location.hash.replace('#', '').split('/')
-  const known = name === 'log' || name === 'workout' || name === 'settings' || name === 'exercise-settings' || name === 'view' || ROUTES.some((r) => r.route === name)
+  const known = name === 'log' || name === 'workout' || name === 'settings' || name === 'exercise-settings' || name === 'view' || name === 'admin' || ROUTES.some((r) => r.route === name)
   if (!known) return { route: 'home', param: null }
 
   let param: string | null = null

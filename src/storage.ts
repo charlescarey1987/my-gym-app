@@ -20,6 +20,7 @@ const KEYS = {
   outbox: 'gym.outbox',
   syncCursor: 'gym.syncCursor',
   syncUser: 'gym.syncUser',
+  access: 'gym.access',
 } as const
 
 // --- Small helpers (private to this file) ---
@@ -153,6 +154,21 @@ export function setDraft(profileId: string, templateId: string, draft: WorkoutDr
 // Forget every draft (used when signing out).
 export function clearDrafts(): void {
   localStorage.removeItem(KEYS.drafts)
+}
+
+// --- What the signed-in account may do (see access.ts) ---
+
+export function getSavedAccess(): { userId: string; access: string } | null {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(KEYS.access) ?? 'null')
+    return parsed && typeof parsed === 'object' ? (parsed as { userId: string; access: string }) : null
+  } catch {
+    return null
+  }
+}
+
+export function saveAccess(saved: { userId: string; access: string }): void {
+  localStorage.setItem(KEYS.access, JSON.stringify(saved))
 }
 
 // --- Backup / restore ---

@@ -1,5 +1,6 @@
 // The real RemoteStore: talks to the Supabase database.
 
+import { checkAccess } from './access.ts'
 import type { RemoteRow } from './remote.ts'
 import type { RemoteStore } from './sync-engine.ts'
 import { supabase } from './supabase.ts'
@@ -10,7 +11,12 @@ export const supabaseRemote: RemoteStore = {
   async getUserId() {
     if (!supabase) return null
     const { data } = await supabase.auth.getSession() // read from this device, works offline
-    return data.session?.user.id ?? null
+    const userId = data.session?.user.id
+    if (!userId) return null
+    // A blocked or deleted account has nothing to sync. (The database would
+    // answer "no rows", which must not be mistaken for an empty account.)
+    const access = await checkAccess(userId)
+    return access === 'blocked' || access === 'gone' ? null : userId
   },
 
   async pull(table, since) {

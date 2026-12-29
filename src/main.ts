@@ -1,12 +1,15 @@
 import './style.css'
 import { el } from './dom.ts'
 import { getRoute, navigate, onRouteChange, ROUTES } from './router.ts'
+import { getAccess, onAccessChange } from './access.ts'
+import { renderAdmin } from './screens/admin.ts'
+import { renderBlocked } from './screens/blocked.ts'
 import { renderExerciseSettings } from './screens/exercise-settings.ts'
 import { renderExercises } from './screens/exercises.ts'
 import { renderHistory } from './screens/history.ts'
 import { renderHome } from './screens/home.ts'
 import { renderSignIn } from './screens/sign-in.ts'
-import { getAccountName, getAuthState, getSignedInAt, getSignedInUserId, initAuth, isRecovering } from './auth.ts'
+import { getAccountName, getAuthState, getSignedInAt, getSignedInUserId, initAuth, isRecovering, signOut } from './auth.ts'
 import { renderNewPassword } from './screens/new-password.ts'
 import { renderSyncChoice } from './screens/sync-choice.ts'
 import { getSyncStatus, onSyncStatus, startSync, syncNow } from './sync.ts'
@@ -93,6 +96,15 @@ function render(): void {
     return
   }
 
+  // Blocked by an administrator: nothing else can be opened.
+  if (getAccess() === 'blocked') {
+    lockAll()
+    const gate = el('main')
+    app.replaceChildren(gate)
+    renderBlocked(gate)
+    return
+  }
+
   // First sync on a device that already has data: ask what to do with it.
   if (getSyncStatus().state === 'choose') {
     const gate = el('main')
@@ -165,6 +177,9 @@ function render(): void {
     case 'progress':
       renderProgress(main, profile)
       break
+    case 'admin':
+      renderAdmin(main)
+      break
     case 'stopwatch':
       renderStopwatchScreen(main)
       break
@@ -173,9 +188,9 @@ function render(): void {
   // Bottom tab bar
   const nav = el('nav', 'tabs')
   nav.setAttribute('aria-label', 'Main')
-  // Logging, a workout and an exercise's settings count as part of Exercises; Settings as part of Home.
+  // Logging, a workout and an exercise's settings count as part of Exercises; Settings and Administrator as part of Home.
   const activeTab =
-    route === 'settings' || route === 'view' ? 'home' : route === 'log' || route === 'workout' || route === 'exercise-settings' ? 'exercises' : route
+    route === 'settings' || route === 'view' || route === 'admin' ? 'home' : route === 'log' || route === 'workout' || route === 'exercise-settings' ? 'exercises' : route
   for (const item of ROUTES) {
     const tab = el('button', 'tab')
     tab.append(el('span', 'tab-icon', item.icon), el('span', undefined, item.label))
@@ -214,6 +229,11 @@ initAuth(() => {
   // before drawing, so the screen knows a sync is on its way.
   void syncNow()
   render()
+})
+// Blocked, unblocked, made an administrator, or the account was deleted.
+onAccessChange(() => {
+  if (getAccess() === 'gone') void signOut()
+  else render()
 })
 onRouteChange(render)
 render()

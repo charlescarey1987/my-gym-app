@@ -28,6 +28,11 @@ describe('getRoute', () => {
     expect(getRoute()).toEqual({ route: 'settings', param: null })
   })
 
+  it('knows the administrator screen, which is not a tab', () => {
+    fakeLocation.hash = '#admin'
+    expect(getRoute()).toEqual({ route: 'admin', param: null })
+  })
+
   it('knows the exercise settings screen and its id', () => {
     fakeLocation.hash = '#exercise-settings/abc'
     expect(getRoute()).toEqual({ route: 'exercise-settings', param: 'abc' })
@@ -49,7 +54,7 @@ describe('getRoute', () => {
   })
 
   it('does not let an unknown screen name through just because it has an id', () => {
-    fakeLocation.hash = '#admin/123'
+    fakeLocation.hash = '#secret/123'
     expect(getRoute()).toEqual({ route: 'home', param: null })
   })
 })

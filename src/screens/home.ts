@@ -1,5 +1,6 @@
 // The Home screen: a quick summary and your personal bests.
 
+import { isAdmin } from '../access.ts'
 import { daysAgo } from '../dates.ts'
 import { el } from '../dom.ts'
 import { describeEntry, formatDate } from '../format.ts'
@@ -154,6 +155,12 @@ export function renderHome(
   const settingsButton = el('button', 'switch', '⚙️ Settings / Profile')
   settingsButton.addEventListener('click', () => navigate('settings'))
   container.append(settingsButton)
+
+  if (isAdmin()) {
+    const adminButton = el('button', 'switch', '🛡️ Administrator')
+    adminButton.addEventListener('click', () => navigate('admin'))
+    container.append(adminButton)
+  }
 
   renderSignOut(container)
 }

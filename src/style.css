@@ -771,6 +771,37 @@ textarea {
   overflow-wrap: anywhere; /* long words can't push the layout wider */
 }
 
+/* Administrator page */
+.history-item.admin-user {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.admin-user .history-text {
+  overflow-wrap: anywhere; /* long email addresses */
+}
+
+.badge {
+  display: inline-block;
+  margin: 0.4rem 0.4rem 0 0;
+  padding: 0.1rem 0.6rem;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.badge.blocked {
+  background: #b3261e;
+  color: #fff;
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 /* Editing an entry in History */
 .entry-actions {
   display: flex;
