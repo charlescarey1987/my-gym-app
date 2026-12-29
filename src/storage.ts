@@ -123,6 +123,7 @@ export function setRestSeconds(seconds: number): void {
 export interface WorkoutDraft {
   date: string
   units: Units
+  repsBoxes?: true // body weight boxes are the reps of each set; older drafts have [reps, sets]
   setBoxes?: true // weights boxes are a weight and reps for each set; older drafts have [weight, reps, sets]
   exercises: Record<string, { values: string[]; notes: string; skipped: boolean }> // by exercise id
 }

@@ -5,7 +5,7 @@
 
 import { isValidPhoto } from './photo.ts'
 import type { SyncTable } from './storage.ts'
-import { EXERCISE_TYPES, parseSetDetails, type WeightsEntry, type Entry, type Exercise, type Profile, type Template } from './types.ts'
+import { EXERCISE_TYPES, parseSetDetails, parseSetReps, type BodyweightEntry, type WeightsEntry, type Entry, type Exercise, type Profile, type Template } from './types.ts'
 
 export type RemoteRow = Record<string, unknown>
 
@@ -54,7 +54,8 @@ export function toRemote(table: SyncTable, row: unknown): RemoteRow {
         weight_kg: e.type === 'weights' ? e.weightKg : null,
         reps: e.type === 'weights' || e.type === 'bodyweight' ? e.reps : null,
         sets: e.type === 'weights' || e.type === 'bodyweight' ? e.sets : null,
-        set_details: e.type === 'weights' ? (e.setDetails ?? null) : null,
+        // Weights: a weight and reps for each set. Body weight: just the reps of each.
+        set_details: (e.type === 'weights' ? e.setDetails : e.type === 'bodyweight' ? e.setReps : null) ?? null,
         deleted_at: null,
       }
     }
@@ -117,7 +118,9 @@ export function fromRemote(table: SyncTable, r: RemoteRow): { id: string } | nul
       }
       if (r.type === 'bodyweight') {
         if (!isWhole(r.reps) || !isWhole(r.sets)) return null
-        const entry: Entry = { ...base, type: 'bodyweight', reps: r.reps, sets: r.sets }
+        const entry: BodyweightEntry = { ...base, type: 'bodyweight', reps: r.reps, sets: r.sets }
+        const setReps = parseSetReps(r.set_details, entry)
+        if (setReps) entry.setReps = setReps
         return entry
       }
       return null

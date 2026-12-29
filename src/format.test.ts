@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { describeEntry } from './format.ts'
-import { fromSets, type Entry } from './types.ts'
+import { fromSetReps, fromSets, type Entry } from './types.ts'
 
 const base = { id: 'x', profileId: 'p', exerciseId: 'e', date: '2026-12-20' }
 const metric = { weight: 'kg', distance: 'km' } as const
@@ -26,6 +26,11 @@ describe('describeEntry', () => {
     const entry: Entry = { ...base, type: 'cardio', distanceKm: 5, durationMin: 30, difficulty: 6 }
     expect(describeEntry(entry, metric)).toBe('5 km in 30 min - difficulty setting 6')
     expect(describeEntry(entry, imperial)).toBe('3.11 mi in 30 min - difficulty setting 6')
+  })
+
+  it('lists the reps of a body weight entry when the sets were different', () => {
+    const entry: Entry = { ...base, type: 'bodyweight', ...fromSetReps([10, 12, 6]) }
+    expect(describeEntry(entry, metric)).toBe('10, 12, 6 reps (3 sets, 28 total)')
   })
 
   it('describes a body weight entry with the total reps, whatever the units', () => {

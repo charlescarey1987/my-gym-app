@@ -1,5 +1,6 @@
 // Turning data into text for the screens.
 
+import { totalReps } from './stats.ts'
 import type { Entry } from './types.ts'
 import { formatDistance, formatWeight, type Units } from './units.ts'
 
@@ -27,6 +28,7 @@ export function describeEntry(entry: Entry, units: Units): string {
     return `${formatDistance(entry.distanceKm, units.distance)} in ${entry.durationMin} min - difficulty setting ${entry.difficulty}`
   }
   if (entry.type === 'bodyweight') {
+    if (entry.setReps) return `${entry.setReps.join(', ')} reps (${countSets(entry.sets)}, ${totalReps(entry)} total)`
     return `${entry.reps} reps x ${countSets(entry.sets)} (${entry.reps * entry.sets} total)`
   }
   const weight = formatWeight(entry.weightKg, units.weight)

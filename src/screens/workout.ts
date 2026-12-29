@@ -65,7 +65,7 @@ function readDraft(date: string, units: Units, sections: Section[]): WorkoutDraf
       skipped: s.skip.checked,
     }
   }
-  return { date, units, setBoxes: true, exercises }
+  return { date, units, setBoxes: true, repsBoxes: true, exercises }
 }
 
 // Puts back what was typed before. An exercise added to the template since then
@@ -80,6 +80,10 @@ function applyDraft(draft: WorkoutDraft, units: Units, sections: Section[]): voi
       const [weight = '', reps = '', sets = ''] = texts
       const count = Math.min(Math.max(Math.floor(Number(sets)) || 1, 1), 50)
       texts = Array.from({ length: count }, () => [weight, reps]).flat()
+    }
+    if (s.exercise.type === 'bodyweight' && !draft.repsBoxes) {
+      const [reps = '', sets = ''] = texts
+      texts = Array<string>(Math.min(Math.max(Math.floor(Number(sets)) || 1, 1), 50)).fill(reps)
     }
     // Convert weights and distances if the person has switched units since typing them.
     texts = texts.map((text, i) => {

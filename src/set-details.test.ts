@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { fromRemote, toRemote } from './remote.ts'
-import { fromSets, toSets, type WeightsEntry, type WeightsSet } from './types.ts'
+import { fromSetReps, fromSets, toSetReps, toSets, type BodyweightEntry, type WeightsEntry, type WeightsSet } from './types.ts'
 
 const base = { id: 'x', profileId: 'p', exerciseId: 'e', date: '2026-12-20', type: 'weights' as const }
 const set = (weightKg: number, reps: number): WeightsSet => ({ weightKg, reps })
@@ -16,6 +16,13 @@ describe('separate sets', () => {
   it('sync to the online database and back', () => {
     for (const list of [same, mixed]) {
       const entry: WeightsEntry = { ...base, ...fromSets(list) }
+      expect(fromRemote('entries', JSON.parse(JSON.stringify(toRemote('entries', entry))))).toEqual(entry)
+    }
+  })
+  it('work for body weight exercises too, with only the reps', () => {
+    for (const list of [[5], [8, 8], [8, 10, 6]]) {
+      expect(toSetReps(fromSetReps(list))).toEqual(list)
+      const entry: BodyweightEntry = { ...base, type: 'bodyweight', ...fromSetReps(list) }
       expect(fromRemote('entries', JSON.parse(JSON.stringify(toRemote('entries', entry))))).toEqual(entry)
     }
   })

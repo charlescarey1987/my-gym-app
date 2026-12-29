@@ -113,10 +113,34 @@ export function parseSetDetails(value: unknown, entry: SavedSets): WeightsSet[] 
 }
 
 // One body weight exercise (no added weight): e.g. 10 reps x 3 sets of push-ups.
+// When the sets were not all the same, `setReps` lists the reps of each one, and
+// `reps` is the most done in one set.
 export interface BodyweightEntry extends EntryBase {
   type: 'bodyweight'
   reps: number
   sets: number
+  setReps?: number[] // missing means every set was the same
+}
+
+type SavedReps = Pick<BodyweightEntry, 'reps' | 'sets' | 'setReps'>
+
+// The reps of each set -> the fields to save. (Needs at least one set.)
+export function fromSetReps(list: number[]): SavedReps {
+  const same = list.every((reps) => reps === list[0])
+  return { reps: Math.max(...list), sets: list.length, ...(same ? {} : { setReps: list }) }
+}
+
+// The reps of each set of a saved entry, in order.
+export function toSetReps(entry: SavedReps): number[] {
+  return entry.setReps ?? Array<number>(entry.sets).fill(entry.reps)
+}
+
+// Checks a list from a file or the online database, like parseSetDetails.
+export function parseSetReps(value: unknown, entry: SavedReps): number[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length !== entry.sets) return null
+  const list = value as unknown[]
+  if (!list.every((reps): reps is number => typeof reps === 'number' && Number.isInteger(reps) && reps >= 1)) return null
+  return Math.max(...list) === entry.reps ? list : null
 }
 
 // The longest name a workout template can have.

@@ -1,7 +1,7 @@
 // Pure calculation helpers for the progress charts. They only take data in and
 // give numbers back (no screen or storage code), which makes them easy to test.
 
-import { toSets, type BodyweightEntry, type CardioEntry, type Entry, type WeightsEntry } from './types.ts'
+import { toSetReps, toSets, type BodyweightEntry, type CardioEntry, type Entry, type WeightsEntry } from './types.ts'
 
 export interface DayPoint {
   date: string // YYYY-MM-DD
@@ -20,9 +20,9 @@ export function onlyBodyweight(entries: Entry[]): BodyweightEntry[] {
   return entries.filter((e): e is BodyweightEntry => e.type === 'bodyweight')
 }
 
-// The reps completed in one body weight entry: reps x sets (10 reps x 3 sets = 30).
+// The reps completed in one body weight entry: every set added up (10 reps x 3 sets = 30).
 export function totalReps(entry: BodyweightEntry): number {
-  return entry.reps * entry.sets
+  return toSetReps(entry).reduce((sum, reps) => sum + reps, 0)
 }
 
 // Everything logged on the most recent workout date, grouped by exercise, in the

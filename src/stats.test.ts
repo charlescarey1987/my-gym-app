@@ -15,7 +15,7 @@ import {
   totalReps,
   volumeByDay,
 } from './stats.ts'
-import { fromSets, type BodyweightEntry, type CardioEntry, type WeightsEntry } from './types.ts'
+import { fromSetReps, fromSets, type BodyweightEntry, type CardioEntry, type WeightsEntry } from './types.ts'
 
 let counter = 0
 function weights(date: string, weightKg: number, reps: number, sets: number): WeightsEntry {
@@ -38,6 +38,14 @@ describe('lastWorkout', () => {
   })
   it('is null when nothing is logged', () => {
     expect(lastWorkout([])).toBeNull()
+  })
+})
+
+describe('body weight sets that differ', () => {
+  it('are all added up', () => {
+    const entry: BodyweightEntry = { id: 'b', profileId: 'p', exerciseId: 'e', date: '2026-12-05', type: 'bodyweight', ...fromSetReps([10, 12, 6]) }
+    expect(totalReps(entry)).toBe(28)
+    expect(repsByDay([entry])).toEqual([{ date: '2026-12-05', value: 28 }])
   })
 })
 

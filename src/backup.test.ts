@@ -305,6 +305,14 @@ describe('parseBackup: rejects bad files with a message', () => {
     for (const bad of [list.slice(1), [s(70, 8), s(60, 8), s(60, 6)], [s(-1, 8), s(60, 8), s(60, 6)], [s(50, 0), s(60, 8), s(60, 6)], [s('50', 8), s(60, 8), s(60, 6)], [null, s(60, 8), s(60, 6)], 'x', null]) rejects(set(bad))
   })
 
+  it('keeps the reps of each body weight set, and rejects a list that does not fit', () => {
+    const good = parseChanged((b) => { Object.assign(b.entries[2], { setReps: [8, 10, 6] }) })
+    expect(typeof good === 'string' ? good : good.entries[2]).toMatchObject({ reps: 10, sets: 3, setReps: [8, 10, 6] })
+    for (const bad of [[8, 10], [8, 9, 6], [0, 10, 6], ['8', 10, 6], [2.5, 10, 6], 'x', null]) {
+      rejects(parseChanged((b) => { Object.assign(b.entries[2], { setReps: bad }) }))
+    }
+  })
+
   it('rejects bad weights numbers', () => {
     const set = (key: string, value: unknown) =>
       parseChanged((b) => { (b.entries[1] as Record<string, unknown>)[key] = value })

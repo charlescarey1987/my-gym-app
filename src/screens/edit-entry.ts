@@ -72,6 +72,7 @@ export function createEntryEditor(
     const updated = { ...entry, ...values, date: dateInput.value } as Entry
     // All sets are now the same: drop the old list.
     if (updated.type === 'weights' && !('setDetails' in values)) delete updated.setDetails
+    if (updated.type === 'bodyweight' && !('setReps' in values)) delete updated.setReps
     const notes = notesInput.value.trim()
     if (notes) updated.notes = notes
     else delete updated.notes

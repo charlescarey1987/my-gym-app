@@ -14,6 +14,7 @@ import {
   type Profile,
   type Template,
   parseSetDetails,
+  parseSetReps,
 } from './types.ts'
 
 type Raw = Record<string, unknown>
@@ -210,7 +211,10 @@ export function parseBackup(fileText: string): BackupData | string {
       if (!isWhole(raw.reps, 1) || !isWhole(raw.sets, 1)) {
         return `${label} has invalid body weight numbers.`
       }
-      entries.push({ ...base, type: 'bodyweight', reps: raw.reps, sets: raw.sets })
+      const numbers = { reps: raw.reps, sets: raw.sets }
+      const setReps = raw.setReps === undefined ? undefined : parseSetReps(raw.setReps, numbers)
+      if (setReps === null) return `${label} has invalid sets.`
+      entries.push({ ...base, type: 'bodyweight', ...numbers, ...(setReps ? { setReps } : {}) })
     } else {
       if (!isNumber(raw.weightKg, 0, true) || !isWhole(raw.reps, 1) || !isWhole(raw.sets, 1)) {
         return `${label} has invalid weights numbers.`

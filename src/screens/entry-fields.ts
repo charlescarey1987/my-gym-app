@@ -2,11 +2,11 @@
 // Edit form):
 //   Cardio     -> distance, time, difficulty
 //   Weights    -> the weight and reps of each set, with a button to add sets
-//   Body weight -> reps, sets
+//   Body weight -> the same, without the weight
 
 import { el } from '../dom.ts'
 import { round2 } from '../stats.ts'
-import { fromSets, MAX_DIFFICULTY, toSets, type BodyweightEntry, type CardioEntry, type Entry, type ExerciseType, type WeightsEntry, type WeightsSet } from '../types.ts'
+import { fromSetReps, fromSets, MAX_DIFFICULTY, toSetReps, toSets, type BodyweightEntry, type CardioEntry, type Entry, type ExerciseType, type WeightsEntry, type WeightsSet } from '../types.ts'
 import { kgToUnit, kmToUnit, unitToKg, unitToKm, type Units } from '../units.ts'
 
 // The numbers typed into the form, before we add who/what/when.
@@ -34,7 +34,8 @@ function textsOf(...inputs: HTMLInputElement[]): Pick<EntryFields, 'getTexts' | 
 
 // "Set 1" with its Weight and Reps boxes below, then "Set 2"..., and buttons to
 // add a set or remove the last one. The texts are [weight, reps] for each set in turn.
-function setsField(units: Units, initial: string[]): Pick<EntryFields, 'getTexts' | 'setTexts'> & { element: HTMLElement } {
+// Pass null for the units to leave out the weight; the texts are then just the reps.
+function setsField(units: Units | null, initial: string[]): Pick<EntryFields, 'getTexts' | 'setTexts'> & { element: HTMLElement } {
   const element = el('div', 'sets')
   const rows = el('div', 'sets')
   const add = el('button', undefined, '+ Add set')
@@ -47,34 +48,36 @@ function setsField(units: Units, initial: string[]): Pick<EntryFields, 'getTexts
 
   const getTexts = (): string[] => [...rows.querySelectorAll('input')].map((input) => input.value)
 
-  function addSet(weightText: string, repsText: string): HTMLInputElement[] {
+  const perSet = units ? 2 : 1 // boxes in each set
+
+  // Adds a set filled with the given texts, and returns its boxes.
+  function addSet(texts: string[]): HTMLInputElement[] {
     const name = `Set ${rows.childElementCount + 1}`
     const set = el('div', 'set')
     set.setAttribute('role', 'group')
     set.setAttribute('aria-label', name)
-    const weight = numberField({ label: `Weight (${units.weight})`, min: 0, step: 'any' })
-    const reps = numberField({ label: 'Reps', min: 1, step: '1', whole: true })
-    weight.input.value = weightText
-    reps.input.value = repsText
+    const fields = [numberField({ label: 'Reps', min: 1, step: '1', whole: true })]
+    if (units) fields.unshift(numberField({ label: `Weight (${units.weight})`, min: 0, step: 'any' }))
+    fields.forEach((field, i) => (field.input.value = texts[i] ?? ''))
     const boxes = el('div', 'set-boxes')
-    boxes.append(weight.wrapper, reps.wrapper)
+    boxes.append(...fields.map((field) => field.wrapper))
     set.append(el('div', 'set-name', name), boxes)
     rows.append(set)
     remove.hidden = rows.childElementCount < 2
-    return [weight.input, reps.input]
+    return fields.map((field) => field.input)
   }
   function setTexts(texts: string[]): void {
     rows.replaceChildren()
-    for (let i = 0; i < Math.max(texts.length, 2); i += 2) addSet(texts[i] ?? '', texts[i + 1] ?? '')
+    for (let i = 0; i < Math.max(texts.length, 1); i += perSet) addSet(texts.slice(i, i + perSet))
   }
   // Tells the page something was typed, so an unsaved template workout remembers it.
   const changed = (): void => void element.dispatchEvent(new Event('input', { bubbles: true }))
 
   add.addEventListener('click', () => {
     // Start from the last set's weight, as it is often the same.
-    const lastWeight = getTexts().at(-2) ?? ''
-    const [weight, reps] = addSet(lastWeight, '')
-    ;(lastWeight ? reps : weight).focus()
+    const lastWeight = units ? (getTexts().at(-2) ?? '') : ''
+    const boxes = addSet([lastWeight])
+    boxes.find((box) => box.value === '')?.focus()
     changed()
   })
   remove.addEventListener('click', () => {
@@ -165,23 +168,17 @@ export function buildEntryFields(type: ExerciseType, units: Units, initial?: Ent
 
   if (type === 'bodyweight') {
     const start = initial?.type === 'bodyweight' ? initial : null
-    const reps = numberField({ label: 'Repetitions', min: 1, step: '1', whole: true })
-    const sets = numberField({ label: 'Sets', min: 1, step: '1', whole: true })
-
-    if (start) {
-      reps.input.value = String(start.reps)
-      sets.input.value = String(start.sets)
-    }
+    const sets = setsField(null, start ? toSetReps(start).map(String) : [])
 
     return {
-      elements: [reps.wrapper, sets.wrapper],
-      ...textsOf(reps.input, sets.input),
+      elements: [sets.element],
+      getTexts: sets.getTexts,
+      setTexts: sets.setTexts,
       read: () => {
-        const repCount = reps.input.valueAsNumber
-        const setCount = sets.input.valueAsNumber
-        if (!Number.isInteger(repCount) || repCount < 1) return 'Repetitions must be a whole number, 1 or more.'
-        if (!Number.isInteger(setCount) || setCount < 1) return 'Sets must be a whole number, 1 or more.'
-        return { type: 'bodyweight', reps: repCount, sets: setCount }
+        const list = sets.getTexts().map(Number) // an empty box counts as 0
+        const wrong = list.findIndex((reps) => !Number.isInteger(reps) || reps < 1)
+        if (wrong >= 0) return `Set ${wrong + 1}: reps must be a whole number, 1 or more.`
+        return { type: 'bodyweight', ...fromSetReps(list) }
       },
     }
   }

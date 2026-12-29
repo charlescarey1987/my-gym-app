@@ -170,14 +170,14 @@ export function renderProgress(
     points.map((p) => ({ ...p, value: paceToUnit(p.value, units.distance) }))
 
   if (exercise.type === 'bodyweight') {
-    // Body weight exercises are all about total reps: reps x sets, added up per day.
+    // Body weight exercises are all about total reps: the reps of every set, added up per day.
     const bodyweight = onlyBodyweight(entries)
     const daily = repsByDay(bodyweight)
     const bestDay = Math.max(...daily.map((p) => p.value))
     const allTime = bodyweight.reduce((sum, e) => sum + totalReps(e), 0)
     stats.append(statTile('Best day', `${bestDay} reps`), statTile('All-time total', `${allTime} reps`))
     addChart(chartArea, {
-      title: 'Total reps per day (reps x sets)',
+      title: 'Total reps per day',
       unit: 'reps',
       points: daily,
       colour: profile.colour,
