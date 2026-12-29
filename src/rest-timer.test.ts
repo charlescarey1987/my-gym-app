@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { adjust, formatClock, getState, start, stop, subscribe } from './rest-timer.ts'
+import { adjust, formatClock, fractionLeft, getState, start, stop, subscribe } from './rest-timer.ts'
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -90,6 +90,16 @@ describe('rest timer', () => {
     start(10)
     adjust(-15)
     expect(getState().status).toBe('finished')
+  })
+
+  it('knows how much of the rest is left, also after adding time', () => {
+    expect(fractionLeft()).toBe(0)
+    start(60)
+    expect(fractionLeft()).toBe(1)
+    vi.advanceTimersByTime(30_000)
+    expect(fractionLeft()).toBe(0.5)
+    adjust(60) // 90 s left: more than it started with, so full again
+    expect(fractionLeft()).toBe(1)
   })
 
   it('adjust does nothing when no rest is running', () => {

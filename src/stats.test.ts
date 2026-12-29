@@ -4,6 +4,7 @@ import {
   formatPace,
   heaviestByDay,
   lastWorkout,
+  newBests,
   onlyBodyweight,
   onlyCardio,
   onlyWeights,
@@ -277,5 +278,27 @@ describe('weekStreak', () => {
 
   it('stops at a missed week', () => {
     expect(weekStreak(on('2026-12-29', '2026-12-15'), today)).toBe(1)
+  })
+})
+
+describe('newBests', () => {
+  const base = { id: 'x', profileId: 'p', date: '2026-12-20' }
+  const lift = (weightKg: number): Entry => ({ ...base, exerciseId: 'bench', type: 'weights', weightKg, reps: 8, sets: 3 })
+  const run = (distanceKm: number, durationMin: number): Entry => ({ ...base, exerciseId: 'run', type: 'cardio', distanceKm, durationMin, difficulty: 1 })
+  const push = (reps: number): Entry => ({ ...base, exerciseId: 'push', type: 'bodyweight', reps, sets: 3 })
+
+  it('reports a beaten best with the old one', () => {
+    expect(newBests([lift(60), lift(80)], [lift(82.5)])).toEqual([{ exerciseId: 'bench', kind: 'heaviest', value: 82.5, previous: 80 }])
+    expect(newBests([push(10)], [push(12)])).toEqual([{ exerciseId: 'push', kind: 'reps', value: 36, previous: 30 }])
+  })
+
+  it('does not count equalling a best, or a first time', () => {
+    expect(newBests([lift(80)], [lift(80)])).toEqual([])
+    expect(newBests([], [lift(80), run(5, 30)])).toEqual([])
+  })
+
+  it('checks distance and pace separately for cardio', () => {
+    expect(newBests([run(5, 30)], [run(4, 20)]).map((b) => b.kind)).toEqual(['fastest'])
+    expect(newBests([run(5, 30)], [run(10, 50)]).map((b) => b.kind)).toEqual(['longest', 'fastest'])
   })
 })

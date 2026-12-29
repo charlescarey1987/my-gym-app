@@ -168,6 +168,35 @@ export function personalBests(entries: Entry[]): PersonalBest[] {
   return [...bests.values()]
 }
 
+// A personal best that has just been beaten.
+export interface NewBest {
+  exerciseId: string
+  kind: 'heaviest' | 'reps' | 'longest' | 'fastest'
+  value: number
+  previous: number
+}
+
+// Which personal bests the `added` entries beat, compared with everything logged
+// before them. The first time you do an exercise there is nothing to beat, so
+// that doesn't count.
+export function newBests(before: Entry[], added: Entry[]): NewBest[] {
+  const old = new Map(personalBests(before).map((best) => [best.exerciseId, best]))
+  const beaten: NewBest[] = []
+  for (const best of personalBests(added)) {
+    const { exerciseId } = best
+    const previous = old.get(exerciseId)
+    if (best.type === 'weights' && previous?.type === 'weights') {
+      if (best.heaviestKg > previous.heaviestKg) beaten.push({ exerciseId, kind: 'heaviest', value: best.heaviestKg, previous: previous.heaviestKg })
+    } else if (best.type === 'bodyweight' && previous?.type === 'bodyweight') {
+      if (best.mostReps > previous.mostReps) beaten.push({ exerciseId, kind: 'reps', value: best.mostReps, previous: previous.mostReps })
+    } else if (best.type === 'cardio' && previous?.type === 'cardio') {
+      if (best.longestKm > previous.longestKm) beaten.push({ exerciseId, kind: 'longest', value: best.longestKm, previous: previous.longestKm })
+      if (best.fastestPace < previous.fastestPace) beaten.push({ exerciseId, kind: 'fastest', value: best.fastestPace, previous: previous.fastestPace })
+    }
+  }
+  return beaten
+}
+
 // How many different days have entries, optionally only on or after `since`.
 export function daysTrained(entries: Entry[], since?: string): number {
   const days = new Set(entries.filter((e) => !since || e.date >= since).map((e) => e.date))

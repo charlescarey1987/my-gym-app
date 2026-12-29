@@ -10,6 +10,7 @@ export interface TimerState {
 }
 
 let status: TimerStatus = 'idle'
+let totalMs = 0 // the whole length of this rest
 let endsAt = 0 // timestamp (ms) when the rest is over
 let finishTimeout: ReturnType<typeof setTimeout> | undefined
 let audio: AudioContext | undefined
@@ -84,7 +85,8 @@ function schedule(): void {
 export function start(seconds: number): void {
   prepareSound()
   status = 'running'
-  endsAt = Date.now() + seconds * 1000
+  totalMs = seconds * 1000
+  endsAt = Date.now() + totalMs
   schedule()
   notify()
 }
@@ -93,6 +95,7 @@ export function start(seconds: number): void {
 export function adjust(deltaSeconds: number): void {
   if (status !== 'running') return
   endsAt += deltaSeconds * 1000
+  totalMs = Math.max(totalMs, endsAt - Date.now())
   if (endsAt <= Date.now()) finish()
   else schedule()
   notify()
@@ -112,6 +115,11 @@ export function getState(): TimerState {
     status,
     remainingSeconds: status === 'running' ? Math.ceil((endsAt - Date.now()) / 1000) : 0,
   }
+}
+
+// How much of the rest is left, from 1 (just started) to 0 (over).
+export function fractionLeft(): number {
+  return status === 'running' ? Math.max(0, (endsAt - Date.now()) / totalMs) : 0
 }
 
 // 90 -> "1:30"

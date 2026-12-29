@@ -70,7 +70,7 @@ function openStartProfile(): 'open' | 'wait' | 'pick' {
   return 'open'
 }
 
-// Home plays its entrance animation when you arrive on it, but not when it is
+// A page plays its entrance animation when you arrive on it, but not when it is
 // only redrawn (e.g. after a sync). Opening the app can draw it twice in a row,
 // so a redraw straight after arriving still counts as arriving.
 let lastScreen = ''
@@ -168,6 +168,8 @@ function render(): void {
   main.classList.add('has-tabs')
   lastScreen = previousScreen
   const arrived = justArrived(`${profile.id}/${route}/${param ?? ''}`)
+
+  if (arrived) main.classList.add('entering')
 
   switch (route) {
     case 'home':

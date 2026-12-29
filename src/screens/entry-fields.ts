@@ -77,6 +77,7 @@ function setsField(units: Units | null, initial: string[]): Pick<EntryFields, 'g
     // Start from the last set's weight, as it is often the same.
     const lastWeight = units ? (getTexts().at(-2) ?? '') : ''
     const boxes = addSet([lastWeight])
+    rows.lastElementChild?.classList.add('just-added') // slides in
     boxes.find((box) => box.value === '')?.focus()
     changed()
   })

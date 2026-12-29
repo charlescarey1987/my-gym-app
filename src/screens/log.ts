@@ -2,13 +2,16 @@
 //   Cardio  -> distance, time, difficulty
 //   Weights -> weight, reps, sets
 
+import { confetti } from '../animate.ts'
 import { todayLocal } from '../dates.ts'
 import { el } from '../dom.ts'
 import { describeEntry } from '../format.ts'
+import { newBests } from '../stats.ts'
 import { addEntry, getEntries, getExercises } from '../storage.ts'
 import { EXERCISE_TYPES, MAX_NOTES_LENGTH, type Exercise, type Profile } from '../types.ts'
 import { unitsOf } from '../units.ts'
 import { buildEntryFields, type EntryValues } from './entry-fields.ts'
+import { renderNewBests } from './new-bests.ts'
 import { renderTemplateStarters } from './templates.ts'
 
 // `preselectId` (from the Exercises screen) is the exercise to have chosen already.
@@ -61,6 +64,8 @@ export function renderLog(container: HTMLElement, profile: Profile, preselectId:
   message.setAttribute('role', 'alert')
   const success = el('p', 'success')
   success.setAttribute('role', 'status')
+  const bestsArea = el('div') // personal bests beaten by the last save
+  bestsArea.setAttribute('role', 'status')
 
   // Set whenever the fields are rebuilt: reads and checks the boxes on Save.
   let readValues: () => EntryValues | string
@@ -84,6 +89,7 @@ export function renderLog(container: HTMLElement, profile: Profile, preselectId:
   exerciseSelect.addEventListener('change', () => {
     message.textContent = ''
     success.textContent = ''
+    bestsArea.replaceChildren()
     buildFields()
   })
 
@@ -101,6 +107,7 @@ export function renderLog(container: HTMLElement, profile: Profile, preselectId:
   form.addEventListener('submit', (event) => {
     event.preventDefault()
     success.textContent = ''
+    bestsArea.replaceChildren()
 
     if (!dateInput.value) {
       message.textContent = 'Pick a date.'
@@ -119,7 +126,8 @@ export function renderLog(container: HTMLElement, profile: Profile, preselectId:
 
     message.textContent = ''
     const notes = notesInput.value.trim()
-    addEntry({
+    const before = getEntries(profile.id)
+    const saved = addEntry({
       ...values,
       profileId: profile.id,
       exerciseId: exerciseSelect.value,
@@ -129,10 +137,16 @@ export function renderLog(container: HTMLElement, profile: Profile, preselectId:
 
     notesInput.value = ''
     success.textContent = `Saved ${selectedExercise().name}!`
+    const bests = newBests(before, [saved])
+    if (bests.length > 0) {
+      bestsArea.append(renderNewBests(bests, () => selectedExercise().name, units))
+      confetti()
+    }
     buildFields() // clears the numbers, and refreshes the "last time" hint
+    if (bests.length > 0) bestsArea.scrollIntoView({ block: 'center' }) // clear of the tab bar
   })
 
   buildFields()
-  form.append(exerciseField, dateField, hint, fieldsArea, notesField, message, success, submit)
+  form.append(exerciseField, dateField, hint, fieldsArea, notesField, message, success, bestsArea, submit)
   container.append(form)
 }

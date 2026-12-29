@@ -1078,23 +1078,23 @@ button.exercise-name .template-text {
 }
 
 /* Workout screen */
-.workout-item {
+.workout-form {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--divider);
+  gap: 1rem;
 }
 
 .workout-item-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.75rem;
 }
 
 .workout-item-head h2 {
+  flex: 1;
+  min-width: 0;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .skip-toggle {
@@ -1128,6 +1128,12 @@ button.exercise-name .template-text {
 
 .workout-item.skipped {
   opacity: 0.55;
+}
+
+/* A skipped exercise folds away to just its name */
+.workout-item.skipped > .hint,
+.workout-item.skipped .workout-item-body {
+  display: none;
 }
 
 /* Inline rename on the Exercises screen */
@@ -1383,12 +1389,12 @@ button.with-icon {
   margin-top: 0.75rem;
 }
 
-/* Home: buttons press in slightly when tapped */
-.home button {
+/* Buttons press in slightly when tapped */
+:is(.home, .workout-page) button {
   transition: transform 0.12s ease-out;
 }
 
-.home button:active {
+:is(.home, .workout-page) button:active {
   transform: scale(0.97);
 }
 
@@ -1407,24 +1413,28 @@ button.with-icon {
   pointer-events: none;
 }
 
-/* Home: everything below plays once, when you arrive on the page */
-.home.entering > * {
+/* Everything below plays once, when you arrive on the page */
+:is(.home, .workout-page).entering > *,
+.entering .workout-item {
   animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
 }
 
-.home.entering > :nth-child(2) {
+:is(.home, .workout-page).entering > :nth-child(2) {
   animation-delay: 0.07s;
 }
 
-.home.entering > :nth-child(3) {
+:is(.home, .workout-page).entering > :nth-child(3),
+.entering .workout-item:nth-child(2) {
   animation-delay: 0.14s;
 }
 
-.home.entering > :nth-child(4) {
+:is(.home, .workout-page).entering > :nth-child(4),
+.entering .workout-item:nth-child(3) {
   animation-delay: 0.21s;
 }
 
-.home.entering > :nth-child(n + 5) {
+:is(.home, .workout-page).entering > :nth-child(n + 5),
+.entering .workout-item:nth-child(n + 4) {
   animation-delay: 0.28s;
 }
 
@@ -1487,5 +1497,216 @@ button.with-icon {
 @keyframes sweep {
   to {
     transform: translateX(100%);
+  }
+}
+
+/* Rest timer: the clock inside a ring that empties, with the buttons beside it */
+.rest-layout {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.timer-ring {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 132px;
+}
+
+@media (max-width: 360px) {
+  .timer-ring {
+    width: 108px;
+  }
+
+  .rest-layout .timer-controls button {
+    padding-right: 0.25rem;
+    padding-left: 0.25rem;
+  }
+}
+
+.timer-ring > * {
+  grid-area: 1 / 1;
+}
+
+.timer-ring .timer-display {
+  font-size: 2rem;
+}
+
+.timer-ring svg {
+  width: 100%;
+  transform: rotate(-90deg); /* start at the top */
+}
+
+.timer-ring circle {
+  fill: none;
+  stroke: var(--divider);
+  stroke-width: 7;
+}
+
+.timer-ring .ring-left {
+  stroke: var(--primary);
+  stroke-dasharray: 1;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.25s linear;
+}
+
+.timer-card.finished .ring-track {
+  stroke: var(--success);
+}
+
+.timer-card.finished .ring-left {
+  visibility: hidden; /* its round end would leave a dot */
+}
+
+.timer-card.finished .timer-ring {
+  animation: pulse 0.8s ease-in-out 3;
+}
+
+.rest-layout .timer-controls {
+  flex: 1;
+  min-width: 0;
+}
+
+.rest-layout .timer-presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.rest-layout .button-row {
+  flex-wrap: wrap;
+}
+
+.rest-layout .button-row button {
+  flex: 1 1 5rem;
+  padding-right: 0.4rem;
+  padding-left: 0.4rem;
+}
+
+/* A set you have just added slides in */
+.set.just-added {
+  animation: rise 0.3s ease-out;
+}
+
+/* "Workout saved!" */
+.workout-done {
+  align-items: center;
+  gap: 1rem;
+  padding: 1.5rem 1rem 1rem;
+  text-align: center;
+  animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+.workout-done h2 {
+  margin-bottom: 0.25rem;
+  font-size: 1.5rem;
+}
+
+.workout-done .button-row {
+  width: 100%;
+}
+
+.done-tick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: var(--success);
+  color: #06281a;
+  animation: pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) 0.15s backwards;
+}
+
+.done-tick .icon {
+  width: 48px;
+  height: 48px;
+  stroke-dasharray: 20;
+  stroke-width: 2.6;
+  animation: draw 0.4s ease-out 0.45s backwards;
+}
+
+.done-numbers {
+  display: flex;
+  justify-content: space-evenly;
+  width: 100%;
+}
+
+.done-numbers .stat-value {
+  font-size: 1.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Personal bests you have just beaten */
+.new-bests {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--highlight);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--highlight) 12%, transparent);
+  text-align: left;
+  animation: pop 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) 0.3s backwards;
+}
+
+.new-bests-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--highlight);
+  font-family: var(--heading-font);
+  font-weight: 600;
+}
+
+.new-bests ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.new-bests li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.6rem;
+}
+
+.new-bests-name {
+  flex-basis: 100%;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.new-bests-was {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.confetti {
+  position: fixed;
+  top: 32%;
+  left: 50%;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.confetti span {
+  position: absolute;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 20;
+  }
+}
+
+@keyframes pulse {
+  50% {
+    transform: scale(1.07);
   }
 }

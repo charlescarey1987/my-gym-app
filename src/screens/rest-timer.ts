@@ -3,21 +3,42 @@
 // Finished: "Rest over" message (the phone also beeps and vibrates).
 
 import { el } from '../dom.ts'
-import { adjust, formatClock, getState, start, stop, subscribe, type TimerStatus } from '../rest-timer.ts'
+import { iconHeading } from '../icons.ts'
+import { adjust, formatClock, fractionLeft, getState, start, stop, subscribe, type TimerStatus } from '../rest-timer.ts'
 import { getRestSeconds, setRestSeconds } from '../storage.ts'
 
 const PRESETS = [60, 90, 120, 180] // seconds
 
+// The ring around the clock, which empties as the rest runs out.
+function buildRing(): { svg: SVGSVGElement; left: SVGCircleElement } {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('viewBox', '0 0 100 100')
+  svg.setAttribute('aria-hidden', 'true')
+  const circle = (className: string): SVGCircleElement => {
+    const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
+    for (const [name, value] of Object.entries({ cx: '50', cy: '50', r: '45', pathLength: '1', class: className })) c.setAttribute(name, value)
+    return c
+  }
+  const left = circle('ring-left')
+  svg.append(circle('ring-track'), left)
+  return { svg, left }
+}
+
 export function renderRestTimer(container: HTMLElement): void {
   const card = el('section', 'card timer-card')
-  card.append(el('h2', undefined, 'Rest timer'))
+  card.append(iconHeading('stopwatch', 'Rest timer'))
 
   const display = el('div', 'timer-display')
   display.setAttribute('role', 'timer')
   const message = el('p', 'timer-message')
   message.setAttribute('role', 'status') // read out when the rest ends
   const controls = el('div', 'timer-controls')
-  card.append(display, message, controls)
+  const ring = buildRing()
+  const face = el('div', 'timer-ring')
+  face.append(ring.svg, display)
+  const layout = el('div', 'rest-layout')
+  layout.append(face, controls)
+  card.append(layout, message)
 
   let drawn: TimerStatus | null = null
 
@@ -73,6 +94,9 @@ export function renderRestTimer(container: HTMLElement): void {
       display.textContent = '0:00'
       message.textContent = 'Rest over - time for your next set!'
     }
+    // Full while waiting to start, then empties.
+    ring.left.style.strokeDashoffset = String(1 - (state.status === 'idle' ? 1 : fractionLeft()))
+    card.classList.toggle('running', state.status === 'running')
     card.classList.toggle('finished', state.status === 'finished')
   }
 

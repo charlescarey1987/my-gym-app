@@ -1,6 +1,7 @@
 // The Home screen: a quick summary and your personal bests.
 
 import { isAdmin } from '../access.ts'
+import { countUp } from '../animate.ts'
 import { daysAgo, todayLocal, weekOf } from '../dates.ts'
 import { el } from '../dom.ts'
 import { describeEntry, formatDate } from '../format.ts'
@@ -54,22 +55,6 @@ function renderWeek(entries: Entry[]): HTMLElement {
   )
   card.append(head, strip, stats)
   return card
-}
-
-// Makes the numbers run up from zero to their value.
-function countUp(container: HTMLElement): void {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  for (const node of container.querySelectorAll<HTMLElement>('.count-up')) {
-    const target = Number(node.textContent)
-    let start: number | null = null
-    const step = (now: number): void => {
-      start ??= now
-      const progress = Math.min((now - start) / 900, 1)
-      node.textContent = String(Math.round(target * (1 - (1 - progress) ** 3)))
-      if (progress < 1) requestAnimationFrame(step)
-    }
-    requestAnimationFrame(step)
-  }
 }
 
 // The line under your name, e.g. "Last workout: 3 days ago".
@@ -200,7 +185,6 @@ export function renderHome(
   animate: boolean, // true when arriving on Home, false when it is only redrawn
 ): void {
   container.classList.add('home')
-  if (animate) container.classList.add('entering')
   const entries = getEntries(profile.id) // newest first
 
   // Tapping the picture or name opens this profile's settings.

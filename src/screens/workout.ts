@@ -2,15 +2,18 @@
 // from your last session. Change what was different, skip what you didn't do,
 // and save them all at once.
 
+import { confetti, countUp } from '../animate.ts'
 import { todayLocal } from '../dates.ts'
 import { el } from '../dom.ts'
 import { describeEntry, formatDate } from '../format.ts'
+import { iconButton, renderIcon, renderTypeBadge } from '../icons.ts'
 import { navigate } from '../router.ts'
-import { round2 } from '../stats.ts'
+import { newBests, onlyWeights, round2, volumeByDay } from '../stats.ts'
 import { addEntry, getDraft, getEntries, getExercises, getTemplates, setDraft, type WorkoutDraft } from '../storage.ts'
 import { MAX_NOTES_LENGTH, type Entry, type Exercise, type Profile } from '../types.ts'
 import { kgToUnit, kmToUnit, unitsOf, unitToKg, unitToKm, type Units } from '../units.ts'
 import { buildEntryFields, type EntryFields } from './entry-fields.ts'
+import { renderNewBests } from './new-bests.ts'
 import { renderRestTimer } from './rest-timer.ts'
 
 interface Section {
@@ -23,14 +26,14 @@ interface Section {
 
 // One exercise's block: its name, a Skip box, last time's result, and the inputs.
 function buildSection(exercise: Exercise, last: Entry | undefined, units: Units): Section {
-  const element = el('section', 'workout-item')
+  const element = el('section', 'card flush workout-item')
 
   const head = el('div', 'workout-item-head')
   const skip = el('input')
   skip.type = 'checkbox'
   const skipLabel = el('label', 'skip-toggle')
   skipLabel.append(skip, el('span', undefined, 'Skip'))
-  head.append(el('h2', undefined, exercise.name), skipLabel)
+  head.append(renderTypeBadge(exercise.type), el('h2', undefined, exercise.name), skipLabel)
 
   // Filled in from the last time you did this exercise (empty if it's your first).
   const fields = buildEntryFields(exercise.type, units, last)
@@ -107,6 +110,7 @@ function applyDraft(draft: WorkoutDraft, units: Units, sections: Section[]): voi
 
 export function renderWorkout(container: HTMLElement, profile: Profile, templateId: string | null): void {
   container.replaceChildren()
+  container.classList.add('workout-page')
 
   const template = getTemplates(profile.id).find((t) => t.id === templateId)
   if (!template) {
@@ -118,7 +122,8 @@ export function renderWorkout(container: HTMLElement, profile: Profile, template
     return
   }
 
-  container.append(el('h1', undefined, template.name))
+  const title = el('h1', undefined, template.name)
+  container.append(title)
   renderRestTimer(container)
 
   const all = getExercises()
@@ -128,7 +133,7 @@ export function renderWorkout(container: HTMLElement, profile: Profile, template
   const units = unitsOf(profile)
   const history = getEntries(profile.id) // newest first
 
-  const form = el('form', 'card spaced')
+  const form = el('form', 'workout-form')
   form.noValidate = true
 
   const dateInput = el('input')
@@ -156,7 +161,7 @@ export function renderWorkout(container: HTMLElement, profile: Profile, template
 
   const message = el('p', 'error')
   message.setAttribute('role', 'alert')
-  const save = el('button', 'primary', 'Save workout')
+  const save = iconButton('primary go', 'check', 'Save workout')
   save.type = 'submit'
 
   form.addEventListener('submit', (event) => {
@@ -189,25 +194,48 @@ export function renderWorkout(container: HTMLElement, profile: Profile, template
     }
 
     message.textContent = ''
+    const saved: Entry[] = []
     for (const { section, values, notes } of ready) {
-      addEntry({
+      saved.push(addEntry({
         ...values,
         profileId: profile.id,
         exerciseId: section.exercise.id,
         date: dateInput.value,
         ...(notes ? { notes } : {}),
-      })
+      }))
     }
 
     setDraft(profile.id, template.id, null) // saved: nothing left to remember
-    showDone(ready.length, dateInput.value)
+    showDone(saved)
   })
 
   // After saving, replace the form with a summary (so it can't be saved twice by accident).
-  function showDone(count: number, date: string): void {
-    const done = el('section', 'card spaced')
-    done.append(el('h2', undefined, 'Workout saved!'))
-    done.append(el('p', undefined, `${count} ${count === 1 ? 'exercise' : 'exercises'} logged for ${formatDate(date)}.`))
+  function showDone(saved: Entry[]): void {
+    const done = el('section', 'card spaced workout-done')
+    const tick = el('span', 'done-tick')
+    tick.append(renderIcon('check', 'icon'))
+    const text = el('div')
+    text.setAttribute('role', 'status')
+    text.append(el('h2', undefined, 'Workout saved!'), el('p', 'hint', formatDate(saved[0].date)))
+
+    const sets = saved.reduce((sum, e) => sum + (e.type === 'cardio' ? 0 : e.sets), 0)
+    const liftedKg = volumeByDay(onlyWeights(saved))[0]?.value ?? 0
+    const numbers = el('div', 'done-numbers')
+    const number = (value: number, label: string): void => {
+      const item = el('div')
+      item.append(el('div', 'stat-value count-up', String(value)), el('div', 'stat-label', label))
+      numbers.append(item)
+    }
+    number(saved.length, saved.length === 1 ? 'exercise' : 'exercises')
+    if (sets > 0) number(sets, sets === 1 ? 'set' : 'sets')
+    if (liftedKg > 0) number(Math.round(kgToUnit(liftedKg, units.weight)), `${units.weight} lifted`)
+    done.append(tick, text, numbers)
+
+    const bests = newBests(history, saved)
+    if (bests.length > 0) {
+      done.append(renderNewBests(bests, (id) => exercises.find((e) => e.id === id)?.name ?? 'Unknown exercise', units))
+    }
+
     const row = el('div', 'button-row')
     const again = el('button', undefined, 'Do it again')
     again.addEventListener('click', () => renderWorkout(container, profile, template!.id))
@@ -215,7 +243,11 @@ export function renderWorkout(container: HTMLElement, profile: Profile, template
     view.addEventListener('click', () => navigate('progress'))
     row.append(again, view)
     done.append(row)
-    form.replaceWith(done)
+    form.remove()
+    title.after(done) // above the rest timer, so it is the first thing you see
+    window.scrollTo(0, 0)
+    countUp(done)
+    if (bests.length > 0) confetti()
   }
 
   if (exercises.length === 0) {
@@ -223,6 +255,7 @@ export function renderWorkout(container: HTMLElement, profile: Profile, template
     return
   }
 
+  const start = el('section', 'card flush')
   if (draft) {
     const fresh = el('button', undefined, 'Start again')
     fresh.type = 'button'
@@ -231,12 +264,15 @@ export function renderWorkout(container: HTMLElement, profile: Profile, template
       setDraft(profile.id, template.id, null)
       renderWorkout(container, profile, template.id)
     })
-    form.append(el('p', 'hint', 'Carrying on from where you left off. Not saved yet.'), fresh)
+    start.append(el('p', 'hint', 'Carrying on from where you left off. Not saved yet.'), fresh)
   }
 
-  form.append(
+  start.append(
     dateField,
     el('p', 'hint', 'Numbers are filled in from your last session. Change anything that was different, and tick Skip for exercises you did not do.'),
+  )
+  form.append(
+    start,
     ...sections.map((s) => s.element),
     message,
     save,
