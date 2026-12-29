@@ -6,11 +6,10 @@ import { navigate } from '../router.ts'
 import { getProfiles } from '../storage.ts'
 import type { Profile } from '../types.ts'
 import { renderAvatar } from './avatar.ts'
-import { renderHistory } from './history.ts'
 import { renderSummary } from './home.ts'
 import { renderProgress } from './progress.ts'
 
-type Section = 'summary' | 'history' | 'progress'
+type Section = 'summary' | 'progress'
 
 export function renderViewProfile(container: HTMLElement, viewer: Profile, targetId: string | null): void {
   const back = el('button', 'back', '← Back to Home')
@@ -31,7 +30,6 @@ export function renderViewProfile(container: HTMLElement, viewer: Profile, targe
   const body = el('div')
   const buttons: [Section, HTMLButtonElement][] = [
     ['summary', el('button', 'toggle-option', 'Summary')],
-    ['history', el('button', 'toggle-option', 'History')],
     ['progress', el('button', 'toggle-option', 'Progress')],
   ]
   function show(section: Section): void {
@@ -41,8 +39,7 @@ export function renderViewProfile(container: HTMLElement, viewer: Profile, targe
     }
     body.replaceChildren()
     if (section === 'summary') renderSummary(body, target!)
-    else if (section === 'history') renderHistory(body, target!, undefined, true)
-    else renderProgress(body, target!)
+    else renderProgress(body, target!, { readOnly: true })
   }
   for (const [name, button] of buttons) {
     button.type = 'button'

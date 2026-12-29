@@ -1,4 +1,4 @@
-// The inline editor shown inside a History entry when you press "Edit".
+// The inline editor shown inside a workout on the Progress page when you press "Edit".
 // You can change the date, the numbers and the note. The exercise itself can't
 // be changed (if you picked the wrong one, delete the entry and log it again).
 

@@ -1,9 +1,9 @@
 // A tiny router: the current screen is stored in the page address after the
-// "#" (e.g. index.html#history). That means the browser's Back button works
+// "#" (e.g. index.html#progress). That means the browser's Back button works
 // and refreshing the page keeps you on the same screen.
 // Some screens also carry an id, e.g. "#workout/<template id>".
 
-export type Route = 'home' | 'log' | 'exercises' | 'history' | 'progress' | 'stopwatch' | 'workout' | 'settings' | 'exercise-settings' | 'view' | 'admin'
+export type Route = 'home' | 'log' | 'exercises' | 'progress' | 'stopwatch' | 'workout' | 'settings' | 'exercise-settings' | 'view' | 'admin'
 
 // The screens that have a button on the tab bar ('log' is reached by tapping an
 // exercise, 'workout' is reached from a
@@ -14,7 +14,6 @@ export type TabRoute = Exclude<Route, 'log' | 'workout' | 'settings' | 'exercise
 export const ROUTES: { route: TabRoute; label: string; icon: string }[] = [
   { route: 'home', label: 'Home', icon: '🏠' },
   { route: 'exercises', label: 'Exercises', icon: '🏋️' },
-  { route: 'history', label: 'History', icon: '📋' },
   { route: 'progress', label: 'Progress', icon: '📈' },
   { route: 'stopwatch', label: 'Stop Watch', icon: '⏱️' },
 ]
@@ -27,6 +26,7 @@ export interface CurrentRoute {
 export function getRoute(): CurrentRoute {
   const [name, rawParam] = location.hash.replace('#', '').split('/')
   const known = name === 'log' || name === 'workout' || name === 'settings' || name === 'exercise-settings' || name === 'view' || name === 'admin' || ROUTES.some((r) => r.route === name)
+  if (name === 'history') return { route: 'progress', param: null } // History is now part of Progress
   if (!known) return { route: 'home', param: null }
 
   let param: string | null = null

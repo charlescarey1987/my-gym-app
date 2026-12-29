@@ -579,6 +579,29 @@ button.danger {
 }
 
 /* Progress screen */
+.history-day {
+  margin: 1rem 0 0.4rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+/* An exercise name you can tap to see its progress */
+.link-button {
+  min-height: 0;
+  padding: 0.35rem 0;
+  border: none;
+  background: none;
+  color: var(--primary);
+  font-weight: 700;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.progress-stats {
+  margin-top: 1rem;
+}
+
 .stats {
   display: flex;
   gap: 0.5rem;
@@ -602,12 +625,6 @@ button.danger {
 .stat-label {
   color: var(--muted);
   font-size: 0.8rem;
-}
-
-.chart-area {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
 }
 
 .chart-box {

@@ -1,6 +1,6 @@
-// Charts showing how the current profile is improving, one exercise at a time.
-//   Weights -> heaviest weight and total volume per day
-//   Cardio  -> distance and pace per day
+// The Progress page: how a profile is improving, and everything they have logged.
+//   All exercises -> total weight lifted per day, then every workout
+//   One exercise  -> its best results, a chart, then its own workouts
 
 import {
   CategoryScale,
@@ -28,7 +28,7 @@ import {
   type DayPoint,
 } from '../stats.ts'
 import { getEntries, getExercises } from '../storage.ts'
-import type { Profile } from '../types.ts'
+import type { Entry, Profile } from '../types.ts'
 import {
   formatDistance,
   formatPaceWithUnit,
@@ -37,13 +37,17 @@ import {
   kmToUnit,
   paceToUnit,
   unitsOf,
+  type Units,
 } from '../units.ts'
+import { renderHistoryList } from './history.ts'
 
 // Only register the chart parts we use, to keep the app small.
 Chart.register(CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip, Filler)
 
-// Charts currently on screen. We destroy them before drawing new ones.
-let charts: Chart[] = []
+const ALL = 'all'
+
+// The chart currently on screen. We destroy it before drawing a new one.
+let chart: Chart | null = null
 
 function shortDate(isoDate: string): string {
   const [year, month, day] = isoDate.split('-').map(Number)
@@ -53,61 +57,84 @@ function shortDate(isoDate: string): string {
   })
 }
 
-interface ChartOptions {
+// One thing to plot, e.g. "Heaviest" for a weights exercise.
+interface Metric {
+  label: string // the button that chooses it
   title: string
   unit: string // shown in tooltips
   points: DayPoint[]
-  colour: string
   format?: (value: number) => string // how to show a value in the tooltip
 }
 
-function addChart(container: HTMLElement, options: ChartOptions): void {
-  const card = el('section', 'card flush chart-card')
-  card.append(el('h2', undefined, options.title))
-
-  const box = el('div', 'chart-box')
+function drawChart(box: HTMLElement, metric: Metric, colour: string): void {
   const canvas = el('canvas')
   canvas.setAttribute('role', 'img')
-  canvas.setAttribute('aria-label', `${options.title} chart`)
-  box.append(canvas)
-  card.append(box)
+  canvas.setAttribute('aria-label', `${metric.title} chart`)
+  box.replaceChildren(canvas)
+
+  const format = metric.format ?? ((v: number) => String(round2(v)))
+
+  chart = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: metric.points.map((p) => shortDate(p.date)),
+      datasets: [
+        {
+          data: metric.points.map((p) => p.value),
+          borderColor: colour,
+          backgroundColor: colour + '22', // same colour, very see-through
+          pointBackgroundColor: colour,
+          fill: true,
+          tension: 0.25,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: (item) => `${format(item.parsed.y ?? 0)} ${metric.unit}`,
+          },
+        },
+      },
+      scales: {
+        y: { beginAtZero: false },
+      },
+    },
+  })
+}
+
+// A card with one chart. With several metrics, buttons choose which one to show.
+function renderChartCard(container: HTMLElement, metrics: Metric[], colour: string): void {
+  const card = el('section', 'card flush chart-card')
+  const title = el('h2')
+  const box = el('div', 'chart-box')
+  const toggle = el('div', 'toggle')
+  const buttons = metrics.map((metric) => {
+    const button = el('button', 'toggle-option', metric.label)
+    button.type = 'button'
+    button.addEventListener('click', () => show(metric))
+    return button
+  })
+  toggle.append(...buttons)
+
+  function show(metric: Metric): void {
+    chart?.destroy()
+    title.textContent = metric.title
+    buttons.forEach((button, i) => {
+      button.classList.toggle('selected', metrics[i] === metric)
+      button.setAttribute('aria-pressed', String(metrics[i] === metric))
+    })
+    drawChart(box, metric, colour)
+  }
+
+  if (metrics.length > 1) card.append(toggle)
+  card.append(title, box)
   container.append(card)
-
-  const format = options.format ?? ((v: number) => String(round2(v)))
-
-  charts.push(
-    new Chart(canvas, {
-      type: 'line',
-      data: {
-        labels: options.points.map((p) => shortDate(p.date)),
-        datasets: [
-          {
-            data: options.points.map((p) => p.value),
-            borderColor: options.colour,
-            backgroundColor: options.colour + '22', // same colour, very see-through
-            pointBackgroundColor: options.colour,
-            fill: true,
-            tension: 0.25,
-          },
-        ],
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-          legend: { display: false },
-          tooltip: {
-            callbacks: {
-              label: (item) => `${format(item.parsed.y ?? 0)} ${options.unit}`,
-            },
-          },
-        },
-        scales: {
-          y: { beginAtZero: false },
-        },
-      },
-    }),
-  )
+  show(metrics[0])
 }
 
 function statTile(label: string, value: string): HTMLElement {
@@ -116,122 +143,121 @@ function statTile(label: string, value: string): HTMLElement {
   return tile
 }
 
+// The best results and what to plot for one exercise. The numbers are calculated
+// in kg and km, then converted to the person's units just before they're shown.
+function describeExercise(entries: Entry[], units: Units): { stats: [string, string][]; metrics: Metric[] } {
+  const convert = (points: DayPoint[], change: (value: number) => number): DayPoint[] =>
+    points.map((p) => ({ ...p, value: change(p.value) }))
+
+  const weights = onlyWeights(entries)
+  if (weights.length > 0) {
+    const volume = volumeByDay(weights)
+    const inWeight = (points: DayPoint[]): DayPoint[] => convert(points, (v) => kgToUnit(v, units.weight))
+    return {
+      stats: [
+        ['Heaviest lift', formatWeight(Math.max(...weights.map((e) => e.weightKg)), units.weight)],
+        ['Best day volume', formatWeight(Math.max(...volume.map((p) => p.value)), units.weight)],
+      ],
+      metrics: [
+        { label: 'Heaviest', title: 'Heaviest weight per day', unit: units.weight, points: inWeight(heaviestByDay(weights)) },
+        { label: 'Volume', title: 'Total volume per day (weight x reps)', unit: units.weight, points: inWeight(volume) },
+      ],
+    }
+  }
+
+  const bodyweight = onlyBodyweight(entries)
+  if (bodyweight.length > 0) {
+    // Body weight exercises are all about total reps: the reps of every set, added up per day.
+    const daily = repsByDay(bodyweight)
+    return {
+      stats: [
+        ['Best day', `${Math.max(...daily.map((p) => p.value))} reps`],
+        ['All-time total', `${bodyweight.reduce((sum, e) => sum + totalReps(e), 0)} reps`],
+      ],
+      metrics: [{ label: 'Reps', title: 'Total reps per day', unit: 'reps', points: daily }],
+    }
+  }
+
+  const cardio = onlyCardio(entries)
+  return {
+    stats: [
+      ['Longest distance', formatDistance(Math.max(...cardio.map((e) => e.distanceKm)), units.distance)],
+      ['Fastest pace', formatPaceWithUnit(Math.min(...cardio.map((e) => e.durationMin / e.distanceKm)), units.distance)],
+    ],
+    metrics: [
+      { label: 'Distance', title: 'Distance per day', unit: units.distance, points: convert(distanceByDay(cardio), (v) => kmToUnit(v, units.distance)) },
+      { label: 'Pace', title: 'Pace per day (lower is faster)', unit: `min/${units.distance}`, points: convert(paceByDay(cardio), (v) => paceToUnit(v, units.distance)), format: formatPace },
+    ],
+  }
+}
+
 export function renderProgress(
   container: HTMLElement,
   profile: Profile,
-  selectedExerciseId?: string,
+  { selectedId = ALL, readOnly = false }: { selectedId?: string; readOnly?: boolean } = {},
 ): void {
-  charts.forEach((c) => c.destroy())
-  charts = []
+  chart?.destroy()
+  chart = null
   container.replaceChildren()
-  container.append(el('h1', undefined, 'Progress'))
+  if (!readOnly) container.append(el('h1', undefined, 'Progress')) // someone else's page has its own title
 
-  const allEntries = getEntries(profile.id)
+  const allEntries = getEntries(profile.id) // newest first
   if (allEntries.length === 0) {
-    container.append(el('p', 'hint', 'Log a few workouts and your progress charts will appear here.'))
+    container.append(el('p', 'hint', readOnly ? 'No workouts yet.' : 'Nothing logged yet. Head to the Exercises tab and tap an exercise to add your first workout.'))
     return
   }
 
   const exercises = getExercises()
-  const logged = exercises
-    .filter((e) => allEntries.some((entry) => entry.exerciseId === e.id))
-    .sort((a, b) => a.name.localeCompare(b.name))
-  const exercise = logged.find((e) => e.id === selectedExerciseId) ?? logged[0]
+  const nameOf = (id: string): string => exercises.find((e) => e.id === id)?.name ?? 'Unknown exercise'
+  // Only exercises with something logged. If the chosen one no longer has any, show all.
+  const loggedIds = [...new Set(allEntries.map((e) => e.exerciseId))].sort((a, b) => nameOf(a).localeCompare(nameOf(b)))
+  const chosenId = loggedIds.includes(selectedId) ? selectedId : ALL
+  const show = (id: string): void => renderProgress(container, profile, { selectedId: id, readOnly })
 
   // --- Exercise picker ---
   const picker = el('select')
   picker.setAttribute('aria-label', 'Exercise')
-  for (const e of logged) {
-    const option = el('option', undefined, e.name)
-    option.value = e.id
+  for (const id of [ALL, ...loggedIds]) {
+    const option = el('option', undefined, id === ALL ? 'All exercises' : nameOf(id))
+    option.value = id
     picker.append(option)
   }
-  picker.value = exercise.id
-  picker.addEventListener('change', () => renderProgress(container, profile, picker.value))
+  picker.value = chosenId
+  picker.addEventListener('change', () => show(picker.value))
   container.append(picker)
 
-  const entries = allEntries.filter((e) => e.exerciseId === exercise.id)
-  const sessions = new Set(entries.map((e) => e.date)).size
-  container.append(
-    el('p', 'hint', `${sessions} ${sessions === 1 ? 'day' : 'days'} logged for ${exercise.name}`),
-  )
-
+  // --- Best results and chart ---
   const units = unitsOf(profile)
-  const stats = el('div', 'stats')
-  const chartArea = el('div', 'chart-area')
-
-  // The numbers are calculated in kg and km, then converted to the person's
-  // units just before they're shown.
-  const inWeight = (points: DayPoint[]): DayPoint[] =>
-    points.map((p) => ({ ...p, value: kgToUnit(p.value, units.weight) }))
-  const inDistance = (points: DayPoint[]): DayPoint[] =>
-    points.map((p) => ({ ...p, value: kmToUnit(p.value, units.distance) }))
-  const inPace = (points: DayPoint[]): DayPoint[] =>
-    points.map((p) => ({ ...p, value: paceToUnit(p.value, units.distance) }))
-
-  if (exercise.type === 'bodyweight') {
-    // Body weight exercises are all about total reps: the reps of every set, added up per day.
-    const bodyweight = onlyBodyweight(entries)
-    const daily = repsByDay(bodyweight)
-    const bestDay = Math.max(...daily.map((p) => p.value))
-    const allTime = bodyweight.reduce((sum, e) => sum + totalReps(e), 0)
-    stats.append(statTile('Best day', `${bestDay} reps`), statTile('All-time total', `${allTime} reps`))
-    addChart(chartArea, {
-      title: 'Total reps per day',
-      unit: 'reps',
-      points: daily,
-      colour: profile.colour,
-    })
-  } else if (exercise.type === 'weights') {
-    const weights = onlyWeights(entries)
-    const bestWeight = Math.max(...weights.map((e) => e.weightKg))
-    const bestVolume = Math.max(...volumeByDay(weights).map((p) => p.value))
-    stats.append(
-      statTile('Heaviest lift', formatWeight(bestWeight, units.weight)),
-      statTile('Best day volume', formatWeight(bestVolume, units.weight)),
-    )
-    addChart(chartArea, {
-      title: 'Heaviest weight per day',
-      unit: units.weight,
-      points: inWeight(heaviestByDay(weights)),
-      colour: profile.colour,
-    })
-    addChart(chartArea, {
-      title: 'Total volume per day (weight x reps x sets)',
-      unit: units.weight,
-      points: inWeight(volumeByDay(weights)),
-      colour: profile.colour,
-    })
-    // The same chart on every Weights page: everything lifted that day, across
-    // ALL weight exercises (weight x reps x sets, added up).
-    addChart(chartArea, {
-      title: 'Total weight lifted per day (all weight exercises)',
-      unit: units.weight,
-      points: inWeight(volumeByDay(onlyWeights(allEntries))),
-      colour: profile.colour,
-    })
+  const entries = chosenId === ALL ? allEntries : allEntries.filter((e) => e.exerciseId === chosenId)
+  if (chosenId === ALL) {
+    container.append(el('p', 'hint', 'Choose an exercise, or tap its name below, to see how you are improving.'))
+    // Everything lifted each day, across all weight exercises.
+    const points = volumeByDay(onlyWeights(allEntries)).map((p) => ({ ...p, value: kgToUnit(p.value, units.weight) }))
+    if (points.length > 1) {
+      renderChartCard(container, [{ label: 'Weight', title: 'Total weight lifted per day', unit: units.weight, points }], profile.colour)
+    }
   } else {
-    const cardio = onlyCardio(entries)
-    const longest = Math.max(...cardio.map((e) => e.distanceKm))
-    const fastest = Math.min(...cardio.map((e) => e.durationMin / e.distanceKm))
-    stats.append(
-      statTile('Longest distance', formatDistance(longest, units.distance)),
-      statTile('Fastest pace', formatPaceWithUnit(fastest, units.distance)),
-    )
-    addChart(chartArea, {
-      title: 'Distance per day',
-      unit: units.distance,
-      points: inDistance(distanceByDay(cardio)),
-      colour: profile.colour,
-    })
-    addChart(chartArea, {
-      title: 'Pace per day (lower is faster)',
-      unit: `min/${units.distance}`,
-      points: inPace(paceByDay(cardio)),
-      colour: profile.colour,
-      format: formatPace,
-    })
+    const { stats, metrics } = describeExercise(entries, units)
+    const tiles = el('div', 'stats progress-stats')
+    tiles.append(...stats.map(([label, value]) => statTile(label, value)))
+    container.append(tiles)
+    // One day is only a dot, so wait until there is something to compare.
+    if (metrics[0].points.length > 1) renderChartCard(container, metrics, profile.colour)
+    else container.append(el('p', 'hint', 'Your chart will appear once this is logged on two different days.'))
   }
 
-  container.append(stats, chartArea)
+  // --- The workouts themselves ---
+  container.append(el('h2', 'section-title', 'Workouts'))
+  renderHistoryList(container, profile, entries, {
+    nameOf,
+    readOnly,
+    onPick:
+      chosenId === ALL
+        ? (id) => {
+            show(id)
+            window.scrollTo(0, 0)
+          }
+        : undefined,
+    onChange: () => show(chosenId),
+  })
 }

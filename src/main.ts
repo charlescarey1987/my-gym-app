@@ -6,7 +6,6 @@ import { renderAdmin } from './screens/admin.ts'
 import { renderBlocked } from './screens/blocked.ts'
 import { renderExerciseSettings } from './screens/exercise-settings.ts'
 import { renderExercises } from './screens/exercises.ts'
-import { renderHistory } from './screens/history.ts'
 import { renderHome } from './screens/home.ts'
 import { renderSignIn } from './screens/sign-in.ts'
 import { getAccountName, getAuthState, getSignedInAt, getSignedInUserId, initAuth, isRecovering, signOut } from './auth.ts'
@@ -172,9 +171,6 @@ function render(): void {
       break
     case 'view':
       renderViewProfile(main, profile, param)
-      break
-    case 'history':
-      renderHistory(main, profile)
       break
     case 'progress':
       renderProgress(main, profile)
