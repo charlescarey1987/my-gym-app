@@ -176,7 +176,7 @@ function render(): void {
       renderHome(main, profile, render, arrived)
       break
     case 'log':
-      renderLog(main, profile, param)
+      renderLog(main, profile, param, arrived)
       break
     case 'exercises':
       renderExercises(main, profile, arrived)

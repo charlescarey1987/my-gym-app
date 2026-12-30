@@ -2,7 +2,7 @@
 // from your last session. Change what was different, skip what you didn't do,
 // and save them all at once.
 
-import { confetti, countUp, reducedMotion } from '../animate.ts'
+import { reducedMotion } from '../animate.ts'
 import { todayLocal } from '../dates.ts'
 import { el } from '../dom.ts'
 import { describeEntry, formatDate } from '../format.ts'
@@ -13,8 +13,8 @@ import { addEntry, getDraft, getEntries, getExercises, getTemplates, setDraft, t
 import { MAX_NOTES_LENGTH, type Entry, type Exercise, type Profile } from '../types.ts'
 import { kgToUnit, kmToUnit, unitsOf, unitToKg, unitToKm, type Units } from '../units.ts'
 import { buildEntryFields, type EntryFields } from './entry-fields.ts'
-import { renderNewBests } from './new-bests.ts'
 import { renderRestTimer } from './rest-timer.ts'
+import { showSavedCard } from './saved-card.ts'
 
 interface Section {
   exercise: Exercise
@@ -292,43 +292,26 @@ export function renderWorkout(container: HTMLElement, profile: Profile, template
 
   // After saving, replace the form with a summary (so it can't be saved twice by accident).
   function showDone(saved: Entry[]): void {
-    const done = el('section', 'card spaced workout-done')
-    const tick = el('span', 'done-tick')
-    tick.append(renderIcon('check', 'icon'))
-    const text = el('div')
-    text.setAttribute('role', 'status')
-    text.append(el('h2', undefined, 'Workout saved!'), el('p', 'hint', formatDate(saved[0].date)))
-
     const sets = saved.reduce((sum, e) => sum + (e.type === 'cardio' ? 0 : e.sets), 0)
     const liftedKg = volumeByDay(onlyWeights(saved))[0]?.value ?? 0
-    const numbers = el('div', 'done-numbers')
-    const number = (value: number, label: string): void => {
-      const item = el('div')
-      item.append(el('div', 'stat-value count-up', value.toLocaleString()), el('div', 'stat-label', label))
-      numbers.append(item)
-    }
-    number(saved.length, saved.length === 1 ? 'exercise' : 'exercises')
-    if (sets > 0) number(sets, sets === 1 ? 'set' : 'sets')
-    if (liftedKg > 0) number(Math.round(kgToUnit(liftedKg, units.weight)), `${units.weight} lifted`)
-    done.append(tick, text, numbers)
+    const numbers: [number, string][] = [[saved.length, saved.length === 1 ? 'exercise' : 'exercises']]
+    if (sets > 0) numbers.push([sets, sets === 1 ? 'set' : 'sets'])
+    if (liftedKg > 0) numbers.push([Math.round(kgToUnit(liftedKg, units.weight)), `${units.weight} lifted`])
 
-    const bests = newBests(history, saved)
-    if (bests.length > 0) {
-      done.append(renderNewBests(bests, (id) => exercises.find((e) => e.id === id)?.name ?? 'Unknown exercise', units))
-    }
-
-    const row = el('div', 'button-row')
     const again = el('button', undefined, 'Do it again')
     again.addEventListener('click', () => renderWorkout(container, profile, template!.id))
     const view = el('button', 'primary', 'View progress')
     view.addEventListener('click', () => navigate('progress'))
-    row.append(again, view)
-    done.append(row)
     form.remove()
-    title.after(done) // above the rest timer, so it is the first thing you see
-    window.scrollTo(0, 0)
-    countUp(done)
-    if (bests.length > 0) confetti()
+    showSavedCard(title, {
+      title: 'Workout saved!',
+      lines: [formatDate(saved[0].date)],
+      numbers,
+      bests: newBests(history, saved),
+      nameOf: (id) => exercises.find((e) => e.id === id)?.name ?? 'Unknown exercise',
+      units,
+      buttons: [again, view],
+    })
   }
 
   if (exercises.length === 0) {

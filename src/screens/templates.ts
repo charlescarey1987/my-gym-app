@@ -1,7 +1,6 @@
 // Workout templates: a saved, named list of exercises such as "Push day".
 //   - renderTemplateItem: one template in a list (Home)
 //   - buildTemplateForm: the create / edit form (used by the Templates page)
-//   - renderTemplateStarters: quick-start buttons (shown on the Log screen)
 
 import { el } from '../dom.ts'
 import { iconButton, iconHeading, renderIcon, renderTypeBadge } from '../icons.ts'
@@ -29,24 +28,6 @@ export function renderTemplateItem(profile: Profile, template: Template): HTMLLI
   start.addEventListener('click', () => navigate('workout', template.id))
   item.append(start)
   return item
-}
-
-// Buttons that start each of the profile's templates. Shows nothing if there are none.
-export function renderTemplateStarters(container: HTMLElement, profile: Profile): void {
-  const templates = getTemplates(profile.id)
-  if (templates.length === 0) return
-
-  const card = el('section', 'card spaced')
-  card.append(el('h2', undefined, 'Start an exercise plan'))
-  const row = el('div', 'starters')
-  for (const template of templates) {
-    const start = el('button', undefined, template.name)
-    start.type = 'button'
-    start.addEventListener('click', () => navigate('workout', template.id))
-    row.append(start)
-  }
-  card.append(row)
-  container.append(card)
 }
 
 // What is typed and ticked in the create / edit form so far.

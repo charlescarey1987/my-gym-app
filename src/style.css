@@ -894,12 +894,6 @@ textarea {
   margin-bottom: 1rem;
 }
 
-.starters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
 .template-text {
   flex: 1;
   min-width: 0;
@@ -1385,11 +1379,11 @@ button.with-icon {
 }
 
 /* Buttons press in slightly when tapped */
-:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page) button {
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page) button {
   transition: transform 0.12s ease-out;
 }
 
-:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page) button:active {
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page) button:active {
   transform: scale(0.97);
 }
 
@@ -1409,26 +1403,26 @@ button.with-icon {
 }
 
 /* Everything below plays once, when you arrive on the page */
-:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page).entering > *,
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page).entering > *,
 .entering :is(.workout-item, .exercise-group, .plan-card) {
   animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
 }
 
-:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page).entering > :nth-child(2) {
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page).entering > :nth-child(2) {
   animation-delay: 0.07s;
 }
 
-:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page).entering > :nth-child(3),
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page).entering > :nth-child(3),
 .entering :is(.workout-item, .exercise-group, .plan-card):nth-child(2) {
   animation-delay: 0.14s;
 }
 
-:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page).entering > :nth-child(4),
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page).entering > :nth-child(4),
 .entering :is(.workout-item, .exercise-group, .plan-card):nth-child(3) {
   animation-delay: 0.21s;
 }
 
-:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page).entering > :nth-child(n + 5),
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page).entering > :nth-child(n + 5),
 .entering :is(.workout-item, .exercise-group, .plan-card):nth-child(n + 4) {
   animation-delay: 0.28s;
 }
@@ -2402,4 +2396,22 @@ button.create-plan {
   margin: 0.6rem 0 0.4rem 0.6rem;
   padding-left: 0.7rem;
   border-left: 2px solid var(--border);
+}
+
+/* Logging one exercise: last time and your best */
+.fact-value {
+  font-weight: 600;
+}
+
+.log-page .icon-row .icon {
+  margin-top: 0.5rem;
+  color: var(--primary);
+}
+
+.log-page .icon-row .icon.trophy {
+  color: var(--highlight);
+}
+
+.log-page .icon-row .icon.bolt {
+  color: var(--flame);
 }
