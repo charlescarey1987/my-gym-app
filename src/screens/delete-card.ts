@@ -2,6 +2,7 @@
 // Used for deleting a profile and deleting an exercise.
 
 import { el } from '../dom.ts'
+import { iconHeading } from '../icons.ts'
 
 export function renderDeleteCard(
   container: HTMLElement,
@@ -14,7 +15,7 @@ export function renderDeleteCard(
   },
 ): void {
   const card = el('section', 'card')
-  card.append(el('h2', undefined, options.title))
+  card.append(iconHeading('trash', options.title))
 
   const button = el('button', 'danger', options.buttonLabel)
   button.type = 'button'

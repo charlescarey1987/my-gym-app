@@ -6,6 +6,7 @@ import { todayLocal } from '../dates.ts'
 import { el } from '../dom.ts'
 import { iconHeading } from '../icons.ts'
 import { getAllData, replaceAllData } from '../storage.ts'
+import { syncConfigured } from '../supabase.ts'
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024 // browsers only keep about 5 MB anyway
 
@@ -30,7 +31,9 @@ export function renderBackupCard(container: HTMLElement, onDataChanged: () => vo
     el(
       'p',
       'hint',
-      'Your workouts are stored in this browser only. Export a backup file now and then (and before clearing browser data), and import it to restore.',
+      syncConfigured
+        ? 'Your workouts are saved online when you are signed in. You can also keep your own copy: export a backup file, and import it to restore.'
+        : 'Your workouts are stored in this browser only. Export a backup file now and then (and before clearing browser data), and import it to restore.',
     ),
   )
 

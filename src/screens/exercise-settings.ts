@@ -2,29 +2,34 @@
 // screen): rename it, or delete it.
 
 import { el } from '../dom.ts'
+import { iconHeading, renderTypeBadge } from '../icons.ts'
 import { navigate } from '../router.ts'
 import { deleteExercise, getExercises, renameExercise } from '../storage.ts'
 import { renderDeleteCard } from './delete-card.ts'
 import { nameTaken } from './exercises.ts'
 
 export function renderExerciseSettings(container: HTMLElement, exerciseId: string | null): void {
-  container.append(el('h1', undefined, 'Exercise settings'))
-
-  const back = el('button', 'back', '← Back to Exercises')
+  container.classList.add('settings-page')
+  const back = el('button', 'back', '← All exercises')
   back.addEventListener('click', () => navigate('exercises'))
   container.append(back)
 
   const exercise = getExercises().find((e) => e.id === exerciseId)
   // An exercise that no longer exists (e.g. just deleted).
   if (!exercise) {
-    container.append(el('p', 'hint', "That exercise no longer exists."))
+    container.append(el('h1', undefined, 'Exercise settings'), el('p', 'hint', "That exercise no longer exists."))
     return
   }
+
+  const title = el('div', 'progress-title')
+  const heading = el('h1', undefined, exercise.name)
+  title.append(renderTypeBadge(exercise.type), heading)
+  container.append(title)
 
   // --- Rename ---
   const form = el('form', 'card')
   form.noValidate = true
-  form.append(el('h2', undefined, 'Exercise name'))
+  form.append(iconHeading('pencil', 'Exercise name'))
 
   const input = el('input')
   input.type = 'text'
@@ -60,6 +65,7 @@ export function renderExerciseSettings(container: HTMLElement, exerciseId: strin
       renameExercise(exercise.id, newName)
       currentName = newName
       input.value = newName
+      heading.textContent = newName
       message.textContent = 'Name saved.'
     } catch {
       message.textContent = "Couldn't save the name (the browser may be out of space)."

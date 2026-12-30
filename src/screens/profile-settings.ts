@@ -2,6 +2,7 @@
 // profile's name and picture.
 
 import { el } from '../dom.ts'
+import { iconHeading } from '../icons.ts'
 import { navigate } from '../router.ts'
 import { deleteProfile, getProfiles, MAX_PROFILE_NAME_LENGTH, updateProfile } from '../storage.ts'
 import type { Profile } from '../types.ts'
@@ -12,15 +13,16 @@ import { renderSyncCard } from './sync-card.ts'
 import { createPhotoPicker } from './photo-picker.ts'
 
 export function renderProfileSettings(container: HTMLElement, profile: Profile): void {
-  container.append(el('h1', undefined, 'Settings / Profile'))
-
+  container.classList.add('settings-page')
   const back = el('button', 'back', '← Back to Home')
   back.addEventListener('click', () => navigate('home'))
-  container.append(back)
+  const title = el('div', 'progress-title')
+  title.append(el('h1', undefined, 'Settings'))
+  container.append(back, title)
 
-  // --- Name ---
-  const nameCard = el('form', 'card')
-  nameCard.append(el('h2', undefined, 'Profile name'))
+  // --- Picture and name ---
+  const card = el('section', 'card profile-card')
+  const nameForm = el('form', 'edit-form')
 
   const nameInput = el('input')
   nameInput.type = 'text'
@@ -29,12 +31,13 @@ export function renderProfileSettings(container: HTMLElement, profile: Profile):
   nameInput.required = true
   nameInput.setAttribute('aria-label', 'Profile name')
 
-  const save = el('button', 'primary', 'Save name')
+  const save = el('button', 'primary', 'Save')
   save.type = 'submit'
+  save.setAttribute('aria-label', 'Save name')
   const nameStatus = el('p', 'hint')
   nameStatus.setAttribute('role', 'status')
 
-  nameCard.addEventListener('submit', (event) => {
+  nameForm.addEventListener('submit', (event) => {
     event.preventDefault()
     const name = nameInput.value.trim()
     if (!name) {
@@ -51,11 +54,9 @@ export function renderProfileSettings(container: HTMLElement, profile: Profile):
     }
   })
 
-  nameCard.append(nameInput, save, nameStatus)
-
-  // --- Picture ---
-  const pictureCard = el('section', 'card')
-  pictureCard.append(el('h2', undefined, 'Profile picture'))
+  const nameRow = el('div', 'name-row')
+  nameRow.append(nameInput, save)
+  nameForm.append(nameRow, nameStatus)
 
   const picker = createPhotoPicker({
     getLook: () => ({
@@ -66,9 +67,8 @@ export function renderProfileSettings(container: HTMLElement, profile: Profile):
     onChange: (photo) => updateProfile(profile.id, { photo }),
     successMessage: 'Picture saved.',
   })
-  pictureCard.append(picker.element)
-
-  container.append(nameCard, pictureCard)
+  card.append(iconHeading('user', 'Your profile'), picker.element, nameForm)
+  container.append(card)
   renderUnitsCard(container, profile)
   renderPrivacyCard(container, profile)
   renderSyncCard(container)

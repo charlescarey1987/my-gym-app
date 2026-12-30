@@ -2,6 +2,7 @@
 // "Take photo" (phone camera), "Choose file" and "Remove" buttons.
 
 import { el } from '../dom.ts'
+import { iconButton } from '../icons.ts'
 import { photoFromFile } from '../photo.ts'
 import { renderAvatar } from './avatar.ts'
 
@@ -43,9 +44,9 @@ export function createPhotoPicker(options: Options): PhotoPicker {
   const cameraInput = fileInput('Take a photo', true)
   const fileChooser = fileInput('Choose a picture file', false)
 
-  const cameraButton = el('button', undefined, 'Take photo')
-  const fileButton = el('button', undefined, 'Choose file')
-  const removeButton = el('button', 'profile-delete', 'Remove')
+  const cameraButton = iconButton('', 'camera', 'Take photo')
+  const fileButton = iconButton('', 'image', 'Choose file')
+  const removeButton = iconButton('profile-delete', 'trash', 'Remove')
   for (const b of [cameraButton, fileButton, removeButton]) b.type = 'button'
 
   const buttons = el('div', 'photo-buttons')

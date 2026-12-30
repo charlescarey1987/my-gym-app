@@ -4,6 +4,7 @@
 // nothing is lost or re-rounded.
 
 import { el } from '../dom.ts'
+import { iconHeading } from '../icons.ts'
 import { getProfiles, setProfileUnits } from '../storage.ts'
 import type { Profile } from '../types.ts'
 import { unitsOf } from '../units.ts'
@@ -47,7 +48,7 @@ export function renderUnitsCard(container: HTMLElement, profile: Profile): void 
   const units = unitsOf(latest())
 
   const card = el('section', 'card')
-  card.append(el('h2', undefined, 'Units'))
+  card.append(iconHeading('scale', 'Units'))
   card.append(
     el('p', 'hint', `Used for ${profile.name}'s weights and distances. Your saved workouts are not changed, only how they are shown.`),
   )

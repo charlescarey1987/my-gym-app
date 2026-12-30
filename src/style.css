@@ -27,6 +27,11 @@
   box-sizing: border-box;
 }
 
+/* Hidden means hidden, even for things laid out with flex */
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -1379,11 +1384,11 @@ button.with-icon {
 }
 
 /* Buttons press in slightly when tapped */
-:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page) button {
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page, .settings-page) button {
   transition: transform 0.12s ease-out;
 }
 
-:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page) button:active {
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page, .settings-page) button:active {
   transform: scale(0.97);
 }
 
@@ -1403,26 +1408,26 @@ button.with-icon {
 }
 
 /* Everything below plays once, when you arrive on the page */
-:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page).entering > *,
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page, .settings-page).entering > *,
 .entering :is(.workout-item, .exercise-group, .plan-card) {
   animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
 }
 
-:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page).entering > :nth-child(2) {
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page, .settings-page).entering > :nth-child(2) {
   animation-delay: 0.07s;
 }
 
-:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page).entering > :nth-child(3),
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page, .settings-page).entering > :nth-child(3),
 .entering :is(.workout-item, .exercise-group, .plan-card):nth-child(2) {
   animation-delay: 0.14s;
 }
 
-:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page).entering > :nth-child(4),
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page, .settings-page).entering > :nth-child(4),
 .entering :is(.workout-item, .exercise-group, .plan-card):nth-child(3) {
   animation-delay: 0.21s;
 }
 
-:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page).entering > :nth-child(n + 5),
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page, .settings-page).entering > :nth-child(n + 5),
 .entering :is(.workout-item, .exercise-group, .plan-card):nth-child(n + 4) {
   animation-delay: 0.28s;
 }
@@ -2414,4 +2419,153 @@ button.create-plan {
 
 .log-page .icon-row .icon.bolt {
   color: var(--flame);
+}
+
+/* Settings */
+.settings-page > .card {
+  margin-top: 1rem;
+}
+
+.settings-page > .progress-title + .card {
+  margin-top: 0;
+}
+
+.icon-heading.trash .icon {
+  color: var(--danger);
+}
+
+.profile-card {
+  gap: 1rem;
+}
+
+.name-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.name-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.name-row button {
+  flex: none;
+}
+
+.photo-status:empty,
+.settings-page .hint:empty {
+  display: none;
+}
+
+.photo-buttons .with-icon {
+  gap: 0.4rem;
+  padding: 0.5rem 0.8rem;
+}
+
+@media (max-width: 360px) {
+  .photo-buttons .with-icon {
+    padding: 0.5rem;
+    font-size: 0.9rem;
+  }
+}
+
+/* A card that folds away to its heading */
+.fold-card {
+  display: block;
+  padding: 0;
+}
+
+.fold-card summary {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 60px;
+  padding: 0.6rem 1rem;
+  border-radius: 18px;
+  list-style: none;
+  cursor: pointer;
+}
+
+.fold-card summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold-card summary h2 {
+  flex: 1;
+  margin: 0;
+}
+
+.fold-card summary::after {
+  color: var(--muted);
+  font-size: 1.6rem;
+  line-height: 1;
+  content: '›';
+  transform: rotate(90deg);
+  transition: transform 0.15s;
+}
+
+.fold-card[open] summary::after {
+  transform: rotate(-90deg);
+}
+
+.fold-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0 1rem 1rem;
+}
+
+.state-pill {
+  padding: 0.1rem 0.7rem;
+  border-radius: 999px;
+  background: var(--field);
+  color: var(--text-2);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.state-pill.on {
+  background: var(--success);
+  color: #06281a;
+}
+
+/* Online sync: what is happening, with an icon */
+.sync-status {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 600;
+}
+
+.sync-status p {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sync-status .icon {
+  color: var(--muted);
+}
+
+.sync-status.good .icon {
+  color: var(--success);
+}
+
+.sync-status.problem .icon {
+  color: var(--danger);
+}
+
+.sync-status.busy .icon {
+  color: var(--primary);
+  animation: spin 1.1s linear infinite;
+}
+
+.signed-in-email {
+  overflow-wrap: anywhere;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
