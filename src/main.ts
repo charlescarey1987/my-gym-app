@@ -191,7 +191,7 @@ function render(): void {
       renderExerciseSettings(main, param)
       break
     case 'templates':
-      renderTemplatesPage(main, profile)
+      renderTemplatesPage(main, profile, arrived)
       break
     case 'progress':
       renderProgress(main, profile)

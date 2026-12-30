@@ -1,15 +1,16 @@
 // Workout templates: a saved, named list of exercises such as "Push day".
-//   - renderTemplateItem: one template in a list (Templates page and Home)
+//   - renderTemplateItem: one template in a list (Home)
 //   - buildTemplateForm: the create / edit form (used by the Templates page)
 //   - renderTemplateStarters: quick-start buttons (shown on the Log screen)
 
 import { el } from '../dom.ts'
+import { iconButton, iconHeading, renderIcon, renderTypeBadge } from '../icons.ts'
 import { navigate } from '../router.ts'
 import { addTemplate, getDraft, getExercises, getTemplates, updateTemplate } from '../storage.ts'
-import { EXERCISE_TYPES, MAX_TEMPLATE_NAME_LENGTH, type Profile, type Template } from '../types.ts'
+import { EXERCISE_TYPES, MAX_TEMPLATE_NAME_LENGTH, type Exercise, type Profile, type Template } from '../types.ts'
 
 // One template in a list: tap it to start it, or carry on if it is part filled in
-// (used by the Templates page and Home).
+// (used by Home).
 export function renderTemplateItem(profile: Profile, template: Template): HTMLLIElement {
   const exercises = getExercises()
   const nameOf = (id: string): string => exercises.find((e) => e.id === id)?.name ?? 'Unknown exercise'
@@ -48,71 +49,130 @@ export function renderTemplateStarters(container: HTMLElement, profile: Profile)
   container.append(card)
 }
 
+// What is typed and ticked in the create / edit form so far.
+export interface PlanInput {
+  name: string
+  exerciseIds: string[] // in workout order
+}
+
 // The create / edit form. `existing` is the template being edited, or null for a
-// new one. Leave out `onCancel` for no Cancel button.
+// new one. `input` is kept up to date as you go, so the form can be redrawn.
 export function buildTemplateForm(
   profile: Profile,
   existing: Template | null,
+  input: PlanInput,
   onSaved: () => void,
-  onCancel?: () => void,
+  onCancel: () => void,
 ): HTMLFormElement {
   const exercises = getExercises()
   const templates = getTemplates(profile.id)
-  const form = el('form', 'card')
+  const form = el('form', 'plan-form')
   form.noValidate = true
-  form.append(el('h2', undefined, existing ? `Edit "${existing.name}"` : 'Create an exercise plan'))
 
+  // --- Name ---
+  const nameCard = el('section', 'card flush')
   const nameInput = el('input')
   nameInput.type = 'text'
-  nameInput.placeholder = 'Plan name, e.g. Push day'
+  nameInput.placeholder = 'e.g. Push day'
   nameInput.maxLength = MAX_TEMPLATE_NAME_LENGTH
-  nameInput.value = existing?.name ?? ''
+  nameInput.value = input.name
   nameInput.setAttribute('aria-label', 'Exercise plan name')
+  nameInput.addEventListener('input', () => {
+    input.name = nameInput.value
+    message.textContent = ''
+  })
+  nameCard.append(iconHeading('clipboard', 'Plan name'), nameInput)
 
-  // The exercises you tick, in the order you tick them (that's the workout order).
-  const selected: string[] = existing ? existing.exerciseIds.filter((id) => exercises.some((e) => e.id === id)) : []
-  const badges = new Map<string, HTMLElement>()
-  function updateBadges(): void {
-    for (const [id, badge] of badges) {
-      const position = selected.indexOf(id)
-      badge.textContent = position >= 0 ? `#${position + 1}` : ''
-    }
+  // --- The chosen exercises, in workout order ---
+  const selected = input.exerciseIds
+  const orderCard = el('section', 'card flush')
+  const orderHint = el('p', 'hint')
+  const orderList = el('ol', 'plan-order')
+  orderCard.append(iconHeading('dumbbell', 'Your workout'), orderHint, orderList)
+
+  function move(id: string, by: -1 | 1): void {
+    const from = selected.indexOf(id)
+    selected.splice(from, 1)
+    selected.splice(from + by, 0, id)
+    update()
+    // Keep the keyboard on the exercise that moved.
+    const buttons = [...orderList.children[from + by].querySelectorAll('button')]
+    const same = buttons[by === -1 ? 0 : 1]
+    ;(same.disabled ? buttons.find((b) => !b.disabled) : same)?.focus({ preventScroll: true })
   }
 
-  const checklist = el('div', 'checklist')
+  function moveButton(exercise: Exercise, by: -1 | 1, disabled: boolean): HTMLButtonElement {
+    const button = el('button', 'move')
+    button.type = 'button'
+    button.disabled = disabled
+    button.append(renderIcon(by === -1 ? 'up' : 'down', 'icon'))
+    button.setAttribute('aria-label', `Move ${exercise.name} ${by === -1 ? 'up' : 'down'}`)
+    button.addEventListener('click', () => move(exercise.id, by))
+    return button
+  }
+
+  // --- Every exercise, to tap on or off ---
+  const badges = new Map<string, HTMLElement>()
+  const pickCard = el('section', 'card flush')
+  pickCard.append(iconHeading('plus', 'Choose exercises'))
   for (const { type, title } of EXERCISE_TYPES) {
-    checklist.append(el('div', 'checklist-title', title))
-    for (const exercise of exercises.filter((e) => e.type === type).sort((a, b) => a.name.localeCompare(b.name))) {
-      const row = el('label', 'check-row')
+    const inGroup = exercises.filter((e) => e.type === type).sort((a, b) => a.name.localeCompare(b.name))
+    if (inGroup.length === 0) continue
+    const group = el('div', 'checklist')
+    group.append(el('h3', 'checklist-title', title))
+    for (const exercise of inGroup) {
+      const row = el('label', `check-row ${type}`)
       const box = el('input')
       box.type = 'checkbox'
       box.checked = selected.includes(exercise.id)
       box.addEventListener('change', () => {
         if (box.checked) selected.push(exercise.id)
         else selected.splice(selected.indexOf(exercise.id), 1)
-        updateBadges()
+        message.textContent = ''
+        update()
       })
       const badge = el('span', 'check-order')
+      badge.setAttribute('aria-hidden', 'true')
       badges.set(exercise.id, badge)
-      row.append(box, el('span', 'check-name', exercise.name), badge)
-      checklist.append(row)
+      row.append(box, renderTypeBadge(type), el('span', 'check-name', exercise.name), badge)
+      group.append(row)
     }
+    pickCard.append(group)
   }
-  updateBadges()
+
+  // Shows the current choice: the ordered list, and the number beside each exercise.
+  function update(): void {
+    for (const [id, badge] of badges) {
+      const position = selected.indexOf(id)
+      badge.classList.toggle('chosen', position >= 0)
+      badge.replaceChildren(position >= 0 ? String(position + 1) : renderIcon('plus', 'icon'))
+    }
+    orderHint.textContent =
+      selected.length === 0
+        ? 'Nothing chosen yet. Tap exercises below to add them.'
+        : selected.length === 1
+          ? '1 exercise'
+          : `${selected.length} exercises. Use the arrows to change the order.`
+    orderList.replaceChildren(
+      ...selected.map((id, i) => {
+        const exercise = exercises.find((e) => e.id === id)!
+        const item = el('li', 'plan-order-item')
+        item.append(el('span', 'check-order chosen', String(i + 1)), el('span', 'check-name', exercise.name))
+        if (selected.length > 1) item.append(moveButton(exercise, -1, i === 0), moveButton(exercise, 1, i === selected.length - 1))
+        return item
+      }),
+    )
+  }
 
   const message = el('p', 'error')
   message.setAttribute('role', 'alert')
+  update()
 
-  const save = el('button', 'primary', existing ? 'Save changes' : 'Create exercise plan')
+  const save = iconButton('primary go', 'check', existing ? 'Save changes' : 'Create plan')
   save.type = 'submit'
-  const actions = el('div', 'button-row')
-  if (onCancel) {
-    const cancel = el('button', undefined, 'Cancel')
-    cancel.type = 'button'
-    cancel.addEventListener('click', onCancel)
-    actions.append(cancel)
-  }
-  actions.append(save)
+  const cancel = el('button', 'cancel', 'Cancel')
+  cancel.type = 'button'
+  cancel.addEventListener('click', onCancel)
 
   form.addEventListener('submit', (event) => {
     event.preventDefault()
@@ -126,7 +186,7 @@ export function buildTemplateForm(
       return
     }
     if (selected.length === 0) {
-      message.textContent = 'Tick at least one exercise.'
+      message.textContent = 'Choose at least one exercise.'
       return
     }
     if (existing) updateTemplate(existing.id, name, selected)
@@ -134,12 +194,6 @@ export function buildTemplateForm(
     onSaved()
   })
 
-  form.append(
-    nameInput,
-    el('p', 'hint', 'Tick the exercises in the order you do them.'),
-    checklist,
-    message,
-    actions,
-  )
+  form.append(nameCard, orderCard, pickCard, message, save, cancel)
   return form
 }
