@@ -12,7 +12,6 @@ import { getEntries, getExercises, getTemplates } from '../storage.ts'
 import type { Entry, Profile } from '../types.ts'
 import { formatDistance, formatPaceWithUnit, formatWeight, unitsOf, type Units } from '../units.ts'
 import { renderAvatar } from './avatar.ts'
-import { renderBackupCard } from './backup.ts'
 import { renderSignOut } from './sign-out.ts'
 import { renderTemplateItem } from './templates.ts'
 
@@ -181,7 +180,6 @@ function beginButtons(main: HTMLButtonElement, profile: Profile): HTMLElement {
 export function renderHome(
   container: HTMLElement,
   profile: Profile,
-  onDataChanged: () => void,
   animate: boolean, // true when arriving on Home, false when it is only redrawn
 ): void {
   container.classList.add('home')
@@ -213,8 +211,6 @@ export function renderHome(
     renderSummary(container, profile, entries, beginButtons(go, profile))
     renderLastPump(container, profile, entries)
   }
-
-  renderBackupCard(container, onDataChanged)
 
   const settingsButton = iconButton('switch', 'settings', 'Settings / Profile')
   settingsButton.addEventListener('click', () => navigate('settings'))

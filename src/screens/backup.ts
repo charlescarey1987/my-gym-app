@@ -1,4 +1,4 @@
-// A card with Export / Import buttons. It is used on the Home screen and on the
+// A card with Export / Import buttons. It is used on the Settings screen and on the
 // profile picker (so you can restore a backup before any profile exists).
 
 import { parseBackup } from '../backup.ts'

@@ -177,7 +177,7 @@ function render(): void {
 
   switch (route) {
     case 'home':
-      renderHome(main, profile, render, arrived)
+      renderHome(main, profile, arrived)
       break
     case 'log':
       renderLog(main, profile, param, arrived)
@@ -189,7 +189,7 @@ function render(): void {
       renderWorkout(main, profile, param)
       break
     case 'settings':
-      renderProfileSettings(main, profile)
+      renderProfileSettings(main, profile, render)
       break
     case 'exercise-settings':
       renderExerciseSettings(main, param)
