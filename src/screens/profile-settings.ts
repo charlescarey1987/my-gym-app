@@ -7,6 +7,7 @@ import { navigate } from '../router.ts'
 import { deleteProfile, getProfiles, MAX_PROFILE_NAME_LENGTH, updateProfile } from '../storage.ts'
 import type { Profile } from '../types.ts'
 import { renderDeleteCard } from './delete-card.ts'
+import { renderExerciseDataCard } from './exercise-data-card.ts'
 import { renderUnitsCard } from './settings.ts'
 import { renderPrivacyCard } from './privacy-card.ts'
 import { renderSyncCard } from './sync-card.ts'
@@ -72,6 +73,8 @@ export function renderProfileSettings(container: HTMLElement, profile: Profile):
   renderUnitsCard(container, profile)
   renderPrivacyCard(container, profile)
   renderSyncCard(container)
+
+  renderExerciseDataCard(container, profile)
 
   // --- Delete (two steps: the button, then a warning to confirm) ---
   renderDeleteCard(container, {

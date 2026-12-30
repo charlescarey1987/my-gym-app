@@ -6,6 +6,7 @@ import {
   addProfile,
   addTemplate,
   clearDrafts,
+  deleteAllEntries,
   deleteEntry,
   deleteExercise,
   deleteProfile,
@@ -15,6 +16,7 @@ import {
   getDraft,
   getEntries,
   getExercises,
+  getPendingChanges,
   getProfiles,
   getRestSeconds,
   getTemplates,
@@ -445,6 +447,26 @@ describe('entries', () => {
     const remove = logWeights(sam.id, squat.id, '2026-12-02')
     deleteEntry(remove.id)
     expect(getEntries(sam.id).map((e) => e.id)).toEqual([keep.id])
+  })
+
+  it('deleteAllEntries removes only that profile\'s workouts, and queues them to be deleted online', () => {
+    const sam = addProfile('Sam', '#4f8cff')
+    const alex = addProfile('Alex', '#ff6b6b')
+    const squat = getExercises().find((e) => e.name === 'Squat')!
+    const gone = [logWeights(sam.id, squat.id, '2026-12-01'), logWeights(sam.id, squat.id, '2026-12-02')]
+    const keep = logWeights(alex.id, squat.id, '2026-12-01')
+    const plan = addTemplate(sam.id, 'Legs', [squat.id])
+    const exercises = getExercises()
+
+    deleteAllEntries(sam.id)
+
+    expect(getEntries(sam.id)).toEqual([])
+    expect(getEntries(alex.id)).toEqual([keep])
+    expect(getProfiles()).toEqual([sam, alex])
+    expect(getTemplates(sam.id)).toEqual([plan])
+    expect(getExercises()).toEqual(exercises)
+    const deleted = getPendingChanges().filter((c) => c.table === 'entries' && c.op === 'delete')
+    expect(deleted.map((c) => c.id).sort()).toEqual(gone.map((e) => e.id).sort())
   })
 })
 

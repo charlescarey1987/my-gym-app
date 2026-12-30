@@ -471,6 +471,15 @@ export function deleteEntry(entryId: string): void {
   )
 }
 
+// Deletes everything a profile has logged. The profile, its exercise plans and the
+// list of exercises stay.
+export function deleteAllEntries(profileId: string): void {
+  save(
+    KEYS.entries,
+    load<Entry>(KEYS.entries).filter((e) => e.profileId !== profileId),
+  )
+}
+
 // --- Online sync (used by sync.ts; nothing else should call these) ---
 //
 // The browser copy stays the working copy. Each change is also noted in the

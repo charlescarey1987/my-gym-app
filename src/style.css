@@ -2835,3 +2835,48 @@ button.type-choice[aria-pressed='true'] {
     transform: translateX(-18px);
   }
 }
+
+/* A pop-up question over the page */
+.popup {
+  width: min(360px, calc(100vw - 2rem));
+  padding: 1.5rem 1rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  background: var(--surface);
+  color: inherit;
+  text-align: center;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 60%);
+}
+
+.popup[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  animation: pop 0.25s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+
+.popup::backdrop {
+  background: rgb(5 8 18 / 70%);
+}
+
+.popup h2,
+.popup p {
+  margin: 0;
+}
+
+.popup h2 {
+  font-size: 1.4rem;
+}
+
+.popup .button-row {
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+button.danger-fill {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: #2b0705;
+  font-weight: 700;
+}
