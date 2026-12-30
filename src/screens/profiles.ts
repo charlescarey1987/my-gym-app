@@ -1,6 +1,7 @@
 // The "Who's training?" screen: pick a profile, add one, or delete one.
 
 import { el } from '../dom.ts'
+import { iconHeading, renderIcon } from '../icons.ts'
 import { navigate } from '../router.ts'
 import { renderAvatar } from './avatar.ts'
 import { renderBackupCard } from './backup.ts'
@@ -21,41 +22,72 @@ export function renderProfiles(container: HTMLElement, onSelect: () => void): vo
 
   const profiles = getProfiles()
 
-  container.append(el('h1', 'profiles-title', "Who's training?"))
+  container.classList.add('gate-page')
+  container.append(el('h1', 'profiles-title', profiles.length > 0 ? "Who's training?" : 'Welcome!'))
 
   // --- List of existing profiles ---
   if (profiles.length === 0) {
-    container.append(el('p', 'hint', 'No profiles yet. Add yours below to get started.'))
+    container.append(el('p', 'hint welcome-line', 'Make your profile and you are ready to go.'))
   }
 
-  const list = el('ul', 'profile-list')
+  const list = el('ul', 'profile-grid')
   for (const profile of profiles) {
-    const item = el('li', 'profile-item')
+    const item = el('li', 'profile-tile')
 
-    const choose = el('button', 'profile-choose')
-    choose.append(renderAvatar(profile, 'large'), el('span', 'profile-name', profile.name))
+    const choose = el('button', 'profile-pick')
+    const label = el('span', 'profile-label')
+    label.append(el('span', undefined, profile.name))
+    if (profile.pinHash) {
+      choose.setAttribute('aria-label', `${profile.name} (PIN needed)`)
+      label.append(renderIcon('lock', 'icon'))
+    }
+    choose.append(renderAvatar(profile, 'large'), label)
     choose.addEventListener('click', () => {
       setActiveProfileId(profile.id)
       onSelect()
     })
 
-    // The cog opens this profile's Settings (name, picture, delete).
-    const cog = el('button', 'profile-cog', '⚙️')
-    cog.setAttribute('aria-label', `Settings for ${profile.name}`)
-    cog.addEventListener('click', () => {
+    // Opens this profile's Settings (name, picture, delete).
+    const settings = el('button', 'row-settings')
+    settings.append(renderIcon('settings', 'icon'))
+    settings.setAttribute('aria-label', `Settings for ${profile.name}`)
+    settings.addEventListener('click', () => {
       setActiveProfileId(profile.id)
       navigate('settings')
       onSelect() // redraw (needed if the address was already #settings)
     })
 
-    item.append(choose, cog)
+    item.append(choose, settings)
+    list.append(item)
+  }
+
+  // Shows the form below, which is only there from the start if nobody has a profile.
+  if (profiles.length > 0) {
+    const item = el('li', 'profile-tile')
+    const add = el('button', 'profile-pick add-tile')
+    const circle = el('span', 'add-circle')
+    circle.append(renderIcon('plus', 'icon'))
+    const label = el('span', 'profile-label')
+    label.append(el('span', undefined, 'Add a profile'))
+    add.append(circle, label)
+    add.setAttribute('aria-expanded', 'false')
+    add.addEventListener('click', () => {
+      container.classList.remove('entering') // the form should appear at once
+      form.hidden = !form.hidden
+      add.setAttribute('aria-expanded', String(!form.hidden))
+      if (form.hidden) return
+      form.scrollIntoView({ block: 'center' })
+      nameInput.focus({ preventScroll: true })
+    })
+    item.append(add)
     list.append(item)
   }
   container.append(list)
 
   // --- Add-profile form ---
   const form = el('form', 'card')
-  form.append(el('h2', undefined, 'Add a profile'))
+  form.hidden = profiles.length > 0
+  form.append(iconHeading('user', profiles.length > 0 ? 'Add a profile' : 'Your profile'))
 
   const nameInput = el('input')
   nameInput.type = 'text'
@@ -94,9 +126,9 @@ export function renderProfiles(container: HTMLElement, onSelect: () => void): vo
   }
   refreshSwatches()
 
-  const submit = el('button', 'primary', 'Add profile')
+  const submit = el('button', 'primary', profiles.length > 0 ? 'Add profile' : "Let's go")
   submit.type = 'submit'
-  const problem = el('p', 'hint')
+  const problem = el('p', 'error')
   problem.setAttribute('role', 'alert')
 
   form.addEventListener('submit', (event) => {
@@ -112,7 +144,7 @@ export function renderProfiles(container: HTMLElement, onSelect: () => void): vo
     }
   })
 
-  form.append(nameInput, el('p', 'hint', 'Picture (optional)'), picker.element, swatches, submit, problem)
+  form.append(picker.element, swatches, nameInput, submit, problem)
   container.append(form)
 
   // Lets you restore a backup even when there are no profiles yet.

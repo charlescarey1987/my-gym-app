@@ -109,6 +109,8 @@ function render(): void {
       setActiveProfileId(null)
       autoOpen = true
       clearDrafts() // unsaved template workouts are only kept until sign-out
+      lastScreen = previousScreen
+      if (justArrived('sign-in')) gate.classList.add('entering')
       renderSignIn(gate)
     }
     return
@@ -149,6 +151,8 @@ function render(): void {
   // screen locks every PIN-protected profile again.
   if (!profile) {
     lockAll()
+    lastScreen = previousScreen
+    if (justArrived('profiles')) main.classList.add('entering')
     renderProfiles(main, render)
     return
   }

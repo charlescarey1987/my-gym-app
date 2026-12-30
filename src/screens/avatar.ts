@@ -2,6 +2,7 @@
 // coloured circle with the first letter of their name.
 
 import { el } from '../dom.ts'
+import { renderIcon } from '../icons.ts'
 import { isValidPhoto } from '../photo.ts'
 
 export type AvatarSize = 'medium' | 'large' | 'huge'
@@ -18,7 +19,8 @@ export function renderAvatar(
     image.alt = ''
     avatar.append(image)
   } else {
-    avatar.textContent = look.name.trim().charAt(0).toUpperCase()
+    const letter = look.name.trim().charAt(0).toUpperCase()
+    avatar.append(letter || renderIcon('user', 'icon')) // no name typed yet
   }
   return avatar
 }
