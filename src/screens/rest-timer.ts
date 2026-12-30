@@ -10,7 +10,7 @@ import { getRestSeconds, setRestSeconds } from '../storage.ts'
 const PRESETS = [60, 90, 120, 180] // seconds
 
 // The ring around the clock, which empties as the rest runs out.
-function buildRing(): { svg: SVGSVGElement; left: SVGCircleElement } {
+export function buildRing(): { svg: SVGSVGElement; left: SVGCircleElement } {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
   svg.setAttribute('viewBox', '0 0 100 100')
   svg.setAttribute('aria-hidden', 'true')

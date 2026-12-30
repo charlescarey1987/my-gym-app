@@ -3,11 +3,13 @@
 
 import { MIN_PASSWORD_LENGTH, setNewPassword, signOut } from '../auth.ts'
 import { el } from '../dom.ts'
+import { renderGateHero } from './gate-hero.ts'
 
 export function renderNewPassword(container: HTMLElement): void {
-  container.replaceChildren(el('h1', 'profiles-title', 'Choose a new password'))
+  container.replaceChildren()
+  renderGateHero(container, 'lock', 'Choose a new password')
 
-  const form = el('form', 'card')
+  const form = el('form', 'card flush')
   const password = el('input')
   password.type = 'password'
   password.placeholder = `New password (at least ${MIN_PASSWORD_LENGTH} characters)`

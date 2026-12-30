@@ -3,10 +3,12 @@
 
 import { el } from '../dom.ts'
 import { chooseInitial } from '../sync.ts'
+import { renderGateHero } from './gate-hero.ts'
 
 export function renderSyncChoice(container: HTMLElement): void {
-  container.replaceChildren(el('h1', 'profiles-title', 'Data on both sides'))
-  const card = el('section', 'card')
+  container.replaceChildren()
+  renderGateHero(container, 'cloud', 'Data on both sides')
+  const card = el('section', 'card flush')
   card.append(
     el('p', undefined, 'This device has its own profiles and workouts, and your online account already has data too.'),
     el('p', 'hint', 'Merge keeps everything from both. If you made the same profile on each, you will see it twice and can delete one. Use online copy replaces what is on this device with your online data.'),

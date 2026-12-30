@@ -541,25 +541,6 @@ button.danger {
 }
 
 /* History screen */
-.history-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.history-item {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.6rem 0.6rem 0.6rem 0.9rem;
-  border-radius: 12px;
-  background: var(--surface);
-  border: 1px solid var(--divider);
-}
-
 .history-text {
   flex: 1;
   min-width: 0;
@@ -803,15 +784,6 @@ textarea {
 }
 
 /* Administrator page */
-.history-item.admin-user {
-  flex-direction: column;
-  align-items: stretch;
-}
-
-.admin-user .history-text {
-  overflow-wrap: anywhere; /* long email addresses */
-}
-
 .badge {
   display: inline-block;
   margin: 0.4rem 0.4rem 0 0;
@@ -825,12 +797,6 @@ textarea {
 .badge.blocked {
   background: #b3261e;
   color: #fff;
-}
-
-.admin-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
 }
 
 /* Editing an entry in History */
@@ -1331,11 +1297,11 @@ button.with-icon {
 }
 
 /* Buttons press in slightly when tapped */
-:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page, .settings-page, .gate-page) button {
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page, .settings-page, .gate-page, .admin-page, .stopwatch-page) button {
   transition: transform 0.12s ease-out;
 }
 
-:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page, .settings-page, .gate-page) button:active {
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page, .settings-page, .gate-page, .admin-page, .stopwatch-page) button:active {
   transform: scale(0.97);
 }
 
@@ -1355,26 +1321,26 @@ button.with-icon {
 }
 
 /* Everything below plays once, when you arrive on the page */
-:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page, .settings-page, .gate-page).entering > *,
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page, .settings-page, .gate-page, .admin-page, .stopwatch-page).entering > *,
 .entering :is(.workout-item, .exercise-group, .plan-card) {
   animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
 }
 
-:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page, .settings-page, .gate-page).entering > :nth-child(2) {
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page, .settings-page, .gate-page, .admin-page, .stopwatch-page).entering > :nth-child(2) {
   animation-delay: 0.07s;
 }
 
-:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page, .settings-page, .gate-page).entering > :nth-child(3),
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page, .settings-page, .gate-page, .admin-page, .stopwatch-page).entering > :nth-child(3),
 .entering :is(.workout-item, .exercise-group, .plan-card):nth-child(2) {
   animation-delay: 0.14s;
 }
 
-:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page, .settings-page, .gate-page).entering > :nth-child(4),
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page, .settings-page, .gate-page, .admin-page, .stopwatch-page).entering > :nth-child(4),
 .entering :is(.workout-item, .exercise-group, .plan-card):nth-child(3) {
   animation-delay: 0.21s;
 }
 
-:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page, .settings-page, .gate-page).entering > :nth-child(n + 5),
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page, .log-page, .settings-page, .gate-page, .admin-page, .stopwatch-page).entering > :nth-child(n + 5),
 .entering :is(.workout-item, .exercise-group, .plan-card):nth-child(n + 4) {
   animation-delay: 0.28s;
 }
@@ -2731,4 +2697,92 @@ button.create-plan {
 
 .welcome-line {
   text-align: center;
+}
+
+/* Stop Watch: a ring that goes round once a minute */
+.stopwatch-face {
+  display: grid;
+  place-items: center;
+  width: min(230px, 70vw);
+  margin: 0 auto;
+}
+
+.stopwatch-face > * {
+  grid-area: 1 / 1;
+}
+
+.stopwatch-face svg {
+  width: 100%;
+  transform: rotate(-90deg); /* start at the top */
+}
+
+.stopwatch-face circle {
+  fill: none;
+  stroke: var(--divider);
+  stroke-width: 6;
+}
+
+.stopwatch-face .ring-left {
+  stroke: var(--primary);
+  stroke-dasharray: 1;
+  stroke-linecap: round;
+}
+
+.stopwatch-face .ring-left.empty {
+  visibility: hidden; /* its round end would leave a dot */
+}
+
+.running .stopwatch-face svg {
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--primary) 45%, transparent));
+}
+
+.stopwatch-face .timer-display {
+  font-family: var(--heading-font);
+  font-size: 2.6rem;
+}
+
+.stopwatch-face .timer-display.long {
+  font-size: 1.9rem; /* past an hour */
+}
+
+/* Administrator */
+.admin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.admin-page .search-box {
+  margin-bottom: 1rem;
+}
+
+.admin-user h3 {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.admin-email {
+  overflow-wrap: anywhere;
+}
+
+.admin-user .badge {
+  margin: 0.15rem 0.4rem 0 0;
+}
+
+.admin-user .avatar {
+  font-size: 1.2rem;
+}
+
+.admin-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+}
+
+/* "Account blocked" */
+.welcome-icon.problem {
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+  color: var(--danger);
 }

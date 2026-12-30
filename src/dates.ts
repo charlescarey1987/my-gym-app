@@ -27,7 +27,9 @@ export interface MonthOfDays {
 }
 
 // Sorts dates (newest first) into this month's, earlier months of this year, and
-// earlier years with their months. Everything stays newest first.
+// earlier years with their months. Last month always counts as one of the earlier
+// months, so in January, December isn't tucked away under last year. Everything
+// stays newest first.
 export function groupDays(days: string[], today: string): { thisMonth: string[]; months: MonthOfDays[]; years: { year: string; months: MonthOfDays[] }[] } {
   const thisMonth: string[] = []
   const all: MonthOfDays[] = []
@@ -39,11 +41,13 @@ export function groupDays(days: string[], today: string): { thisMonth: string[];
   }
 
   const yearOf = (m: MonthOfDays): string => m.month.slice(0, 4)
-  const thisYear = today.slice(0, 4)
-  const years = [...new Set(all.map(yearOf))].filter((year) => year !== thisYear)
+  const [year, month] = today.split('-').map(Number)
+  const lastMonth = toLocalIso(new Date(year, month - 2, 1)).slice(0, 7)
+  const isRecent = (m: MonthOfDays): boolean => yearOf(m) === today.slice(0, 4) || m.month === lastMonth
+  const older = all.filter((m) => !isRecent(m))
   return {
     thisMonth,
-    months: all.filter((m) => yearOf(m) === thisYear),
-    years: years.map((year) => ({ year, months: all.filter((m) => yearOf(m) === year) })),
+    months: all.filter(isRecent),
+    years: [...new Set(older.map(yearOf))].map((y) => ({ year: y, months: older.filter((m) => yearOf(m) === y) })),
   }
 }

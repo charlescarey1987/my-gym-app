@@ -47,11 +47,11 @@ describe('groupDays', () => {
     })
   })
 
-  it('moves last month under its year once a new year starts', () => {
-    expect(groupDays(['2026-12-29'], '2027-01-01')).toEqual({
-      thisMonth: [],
-      months: [],
-      years: [{ year: '2026', months: [{ month: '2026-12', days: ['2026-12-29'] }] }],
-    })
+  it('keeps December outside its year in January, and moves it there in February', () => {
+    const days = ['2026-12-29', '2026-11-30']
+    const december = { month: '2026-12', days: ['2026-12-29'] }
+    const november = { month: '2026-11', days: ['2026-11-30'] }
+    expect(groupDays(days, '2027-01-01')).toEqual({ thisMonth: [], months: [december], years: [{ year: '2026', months: [november] }] })
+    expect(groupDays(days, '2027-02-01')).toEqual({ thisMonth: [], months: [], years: [{ year: '2026', months: [december, november] }] })
   })
 })
