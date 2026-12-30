@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  bestEntryIds,
   distanceByDay,
   formatPace,
   heaviestByDay,
@@ -300,5 +301,21 @@ describe('newBests', () => {
   it('checks distance and pace separately for cardio', () => {
     expect(newBests([run(5, 30)], [run(4, 20)]).map((b) => b.kind)).toEqual(['fastest'])
     expect(newBests([run(5, 30)], [run(10, 50)]).map((b) => b.kind)).toEqual(['longest', 'fastest'])
+  })
+})
+
+describe('bestEntryIds', () => {
+  it('marks each entry that beat what came before it, but not the first or an equal one', () => {
+    const lifts = [60, 70, 70, 65, 80].map((kg, i) => weights(`2026-12-0${i + 1}`, kg, 5, 3))
+    const newestFirst = [...lifts].reverse()
+    expect([...bestEntryIds(newestFirst)]).toEqual([lifts[1].id, lifts[4].id])
+  })
+
+  it('keeps exercises apart, and counts a faster pace over a shorter distance', () => {
+    const far = { ...cardio('2026-12-01', 10, 60), exerciseId: 'run' }
+    const lift = weights('2026-12-02', 50, 5, 3)
+    const fast = { ...cardio('2026-12-03', 5, 25), exerciseId: 'run' }
+    const slower = { ...cardio('2026-12-04', 8, 44), exerciseId: 'run' }
+    expect([...bestEntryIds([slower, fast, lift, far])]).toEqual([fast.id])
   })
 })

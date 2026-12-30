@@ -197,6 +197,20 @@ export function newBests(before: Entry[], added: Entry[]): NewBest[] {
   return beaten
 }
 
+// The ids of the entries that beat a personal best on the day they were done.
+// Expects entries newest first, as getEntries gives them.
+export function bestEntryIds(entries: Entry[]): Set<string> {
+  const ids = new Set<string>()
+  const soFar = new Map<string, Entry[]>() // for each exercise, the entries holding its bests
+  for (const entry of [...entries].reverse()) {
+    const holders = soFar.get(entry.exerciseId)
+    const beaten = holders ? newBests(holders, [entry]) : []
+    if (beaten.length > 0) ids.add(entry.id)
+    if (!holders || beaten.length > 0) soFar.set(entry.exerciseId, [...(holders ?? []), entry])
+  }
+  return ids
+}
+
 // How many different days have entries, optionally only on or after `since`.
 export function daysTrained(entries: Entry[], since?: string): number {
   const days = new Set(entries.filter((e) => !since || e.date >= since).map((e) => e.date))

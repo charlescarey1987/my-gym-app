@@ -621,29 +621,6 @@ button.danger {
 }
 
 /* Progress screen */
-.history-day {
-  margin: 1rem 0 0.4rem;
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-
-/* An exercise name you can tap to see its progress */
-.link-button {
-  min-height: 0;
-  padding: 0.35rem 0;
-  border: none;
-  background: none;
-  color: var(--primary);
-  font-weight: 700;
-  text-align: left;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-
-.progress-stats {
-  margin-top: 1rem;
-}
-
 .stats {
   display: flex;
   gap: 0.5rem;
@@ -672,10 +649,6 @@ button.danger {
 .chart-box {
   position: relative;
   height: 220px;
-}
-
-select + .hint {
-  margin-top: 0.5rem;
 }
 
 /* Phone polish */
@@ -909,17 +882,6 @@ textarea {
 }
 
 /* Editing an entry in History */
-.entry-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
-.history-item.editing {
-  display: block;
-  padding: 0.9rem;
-}
-
 .edit-form {
   display: flex;
   flex-direction: column;
@@ -1423,11 +1385,11 @@ button.with-icon {
 }
 
 /* Buttons press in slightly when tapped */
-:is(.home, .workout-page, .exercises-page, .plans-page) button {
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page) button {
   transition: transform 0.12s ease-out;
 }
 
-:is(.home, .workout-page, .exercises-page, .plans-page) button:active {
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page) button:active {
   transform: scale(0.97);
 }
 
@@ -1447,26 +1409,26 @@ button.with-icon {
 }
 
 /* Everything below plays once, when you arrive on the page */
-:is(.home, .workout-page, .exercises-page, .plans-page).entering > *,
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page).entering > *,
 .entering :is(.workout-item, .exercise-group, .plan-card) {
   animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
 }
 
-:is(.home, .workout-page, .exercises-page, .plans-page).entering > :nth-child(2) {
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page).entering > :nth-child(2) {
   animation-delay: 0.07s;
 }
 
-:is(.home, .workout-page, .exercises-page, .plans-page).entering > :nth-child(3),
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page).entering > :nth-child(3),
 .entering :is(.workout-item, .exercise-group, .plan-card):nth-child(2) {
   animation-delay: 0.14s;
 }
 
-:is(.home, .workout-page, .exercises-page, .plans-page).entering > :nth-child(4),
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page).entering > :nth-child(4),
 .entering :is(.workout-item, .exercise-group, .plan-card):nth-child(3) {
   animation-delay: 0.21s;
 }
 
-:is(.home, .workout-page, .exercises-page, .plans-page).entering > :nth-child(n + 5),
+:is(.home, .workout-page, .exercises-page, .plans-page, .progress-page).entering > :nth-child(n + 5),
 .entering :is(.workout-item, .exercise-group, .plan-card):nth-child(n + 4) {
   animation-delay: 0.28s;
 }
@@ -2187,4 +2149,257 @@ button.create-plan {
 
 .plan-order .move:disabled {
   opacity: 0.3;
+}
+
+/* Progress page */
+.progress-page .stats {
+  margin-bottom: 1rem;
+}
+
+.stat > .icon {
+  display: block;
+  width: 26px;
+  height: 26px;
+  margin: 0 auto 0.25rem;
+  color: var(--primary);
+}
+
+.stat > .icon.trophy {
+  color: var(--highlight);
+}
+
+.progress-page .stat-value {
+  font-size: 1.4rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.progress-page > .card {
+  margin-bottom: 1rem;
+}
+
+.progress-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.progress-title h1 {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.sparkline {
+  --tint: var(--primary);
+  flex: none;
+  width: 64px;
+  height: 28px;
+}
+
+.cardio .sparkline {
+  --tint: var(--violet);
+}
+
+.bodyweight .sparkline {
+  --tint: var(--success);
+}
+
+.sparkline polyline {
+  fill: none;
+  stroke: var(--tint);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.sparkline circle {
+  fill: var(--tint);
+}
+
+.chart-card h2,
+.trend,
+.chart-key {
+  margin: 0;
+}
+
+.trend,
+.chart-key {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+
+.trend.better {
+  font-weight: 700;
+}
+
+.trend.better .icon {
+  color: var(--success);
+}
+
+/* The same gold diamond that marks the best point on the chart */
+.best-mark {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin: 0 0.15rem;
+  background: var(--highlight);
+  transform: rotate(45deg);
+}
+
+.icon.soon {
+  width: 40px;
+  height: 40px;
+  color: var(--muted);
+}
+
+/* The workouts: a line for each day, which opens to show them */
+.days-hint {
+  margin: 0 0 0.75rem;
+  font-size: 0.9rem;
+}
+
+.day-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.day-card {
+  display: block;
+  padding: 0;
+}
+
+:is(.day-card, .period) > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 60px;
+  padding: 0.6rem 1rem;
+  border-radius: 18px;
+  list-style: none; /* our own arrow instead of the browser's */
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:is(.day-card, .period) > summary::-webkit-details-marker {
+  display: none;
+}
+
+:is(.day-card, .period) > summary::after {
+  color: var(--muted);
+  font-size: 1.6rem;
+  line-height: 1;
+  content: '›';
+  transform: rotate(90deg);
+  transition: transform 0.15s;
+}
+
+:is(.day-card, .period)[open] > summary::after {
+  transform: rotate(-90deg);
+}
+
+.day-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.day-text h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.day-card summary .new-best {
+  flex: none;
+  margin: 0;
+}
+
+.day-card .new-best {
+  animation: none; /* already there when a date or month is opened */
+}
+
+.day-card .day-entries {
+  padding: 0 1rem 0.4rem;
+  border-top: 1px solid var(--divider);
+}
+
+.day-entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.day-entry {
+  display: flex;
+  align-items: center;
+  padding: 0.6rem 0;
+}
+
+.day-entry + .day-entry {
+  border-top: 1px solid var(--divider);
+}
+
+.day-entry .history-text {
+  margin-left: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.day-entry .row-settings {
+  width: 40px;
+}
+
+.day-entry .remove {
+  margin-right: -0.5rem;
+  color: var(--danger);
+}
+
+.day-entry.editing {
+  display: block;
+}
+
+.day-entry .history-details {
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+
+.day-entry .history-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.1rem 0.5rem;
+}
+
+.day-entry .new-best {
+  margin: 0;
+}
+
+/* An exercise name you can tap to see its progress */
+.entry-name {
+  min-height: 32px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--primary);
+  font-weight: 700;
+  text-align: left;
+}
+
+/* A month or year of workouts: a button, with what is inside it set in below */
+.period > summary {
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--primary) 7%, var(--surface));
+}
+
+.period > summary .icon {
+  color: var(--primary);
+}
+
+.period-body {
+  margin: 0.6rem 0 0.4rem 0.6rem;
+  padding-left: 0.7rem;
+  border-left: 2px solid var(--border);
 }

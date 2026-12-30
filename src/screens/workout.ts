@@ -304,7 +304,7 @@ export function renderWorkout(container: HTMLElement, profile: Profile, template
     const numbers = el('div', 'done-numbers')
     const number = (value: number, label: string): void => {
       const item = el('div')
-      item.append(el('div', 'stat-value count-up', String(value)), el('div', 'stat-label', label))
+      item.append(el('div', 'stat-value count-up', value.toLocaleString()), el('div', 'stat-label', label))
       numbers.append(item)
     }
     number(saved.length, saved.length === 1 ? 'exercise' : 'exercises')

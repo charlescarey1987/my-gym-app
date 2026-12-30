@@ -11,12 +11,12 @@ export function reducedMotion(): boolean {
 export function countUp(container: HTMLElement): void {
   if (reducedMotion()) return
   for (const node of container.querySelectorAll<HTMLElement>('.count-up')) {
-    const target = Number(node.textContent)
+    const target = Number(node.textContent?.replace(/\D/g, '')) // whole numbers, maybe written "12,450"
     let start: number | null = null
     const step = (now: number): void => {
       start ??= now
       const progress = Math.min((now - start) / 900, 1)
-      node.textContent = String(progress < 1 ? Math.round(target * (1 - (1 - progress) ** 3)) : target)
+      node.textContent = (progress < 1 ? Math.round(target * (1 - (1 - progress) ** 3)) : target).toLocaleString()
       if (progress < 1) requestAnimationFrame(step)
     }
     requestAnimationFrame(step)

@@ -194,7 +194,7 @@ function render(): void {
       renderTemplatesPage(main, profile, arrived)
       break
     case 'progress':
-      renderProgress(main, profile)
+      renderProgress(main, profile, param, arrived)
       break
     case 'admin':
       renderAdmin(main)
