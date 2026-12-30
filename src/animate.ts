@@ -3,7 +3,7 @@
 
 import { el } from './dom.ts'
 
-function reducedMotion(): boolean {
+export function reducedMotion(): boolean {
   return matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 

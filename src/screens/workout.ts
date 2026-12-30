@@ -2,7 +2,7 @@
 // from your last session. Change what was different, skip what you didn't do,
 // and save them all at once.
 
-import { confetti, countUp } from '../animate.ts'
+import { confetti, countUp, reducedMotion } from '../animate.ts'
 import { todayLocal } from '../dates.ts'
 import { el } from '../dom.ts'
 import { describeEntry, formatDate } from '../format.ts'
@@ -22,10 +22,15 @@ interface Section {
   skip: HTMLInputElement
   fields: EntryFields
   notes: HTMLTextAreaElement
+  isDone: () => boolean
+  // Ticks the exercise off (folding it away to its result) or opens it again.
+  // Nothing happens if its numbers aren't right yet; the card then says why.
+  setDone: (done: boolean) => void
 }
 
-// One exercise's block: its name, a Skip box, last time's result, and the inputs.
-function buildSection(exercise: Exercise, last: Entry | undefined, units: Units): Section {
+// One exercise's block: its name, a Skip box, last time's result, the inputs, and
+// a Done button. `onDone` runs when that button (or Change) is pressed.
+function buildSection(exercise: Exercise, last: Entry | undefined, units: Units, onDone: (section: Section) => void): Section {
   const element = el('section', 'card flush workout-item')
 
   const head = el('div', 'workout-item-head')
@@ -33,7 +38,12 @@ function buildSection(exercise: Exercise, last: Entry | undefined, units: Units)
   skip.type = 'checkbox'
   const skipLabel = el('label', 'skip-toggle')
   skipLabel.append(skip, el('span', undefined, 'Skip'))
-  head.append(renderTypeBadge(exercise.type), el('h2', undefined, exercise.name), skipLabel)
+  const change = el('button', 'change-done', 'Change')
+  change.type = 'button'
+  change.setAttribute('aria-label', `Change ${exercise.name}`)
+  const tick = el('span', 'item-tick')
+  tick.append(renderIcon('check', 'icon'))
+  head.append(renderTypeBadge(exercise.type), tick, el('h2', undefined, exercise.name), skipLabel, change)
 
   // Filled in from the last time you did this exercise (empty if it's your first).
   const fields = buildEntryFields(exercise.type, units, last)
@@ -46,7 +56,13 @@ function buildSection(exercise: Exercise, last: Entry | undefined, units: Units)
 
   // A disabled fieldset switches off everything inside it, which is how Skip works.
   const body = el('fieldset', 'workout-item-body')
-  body.append(...fields.elements, notes)
+  const problem = el('p', 'error')
+  problem.setAttribute('role', 'alert')
+  const doneButton = iconButton('done-button', 'check', 'Done')
+  doneButton.type = 'button'
+  doneButton.setAttribute('aria-label', `Done with ${exercise.name}`)
+  body.append(...fields.elements, notes, problem, doneButton)
+  body.addEventListener('input', () => (problem.textContent = ''))
 
   skip.addEventListener('change', () => {
     body.disabled = skip.checked
@@ -54,9 +70,32 @@ function buildSection(exercise: Exercise, last: Entry | undefined, units: Units)
   })
 
   const hint = el('p', 'hint', last ? `Last time (${formatDate(last.date)}): ${describeEntry(last, units)}` : 'First time - nothing to fill in yet.')
-  element.append(head, hint, body)
+  const result = el('p', 'done-result')
+  element.append(head, hint, result, body)
 
-  return { exercise, element, skip, fields, notes }
+  let isDone = false
+  function setDone(done: boolean): void {
+    const values = done ? fields.read() : ''
+    problem.textContent = done && typeof values === 'string' ? values : ''
+    isDone = typeof values !== 'string'
+    result.textContent =
+      typeof values === 'string' ? '' : describeEntry({ ...values, id: '', profileId: '', exerciseId: exercise.id, date: '' }, units)
+    element.classList.toggle('done', isDone)
+  }
+
+  const section: Section = { exercise, element, skip, fields, notes, isDone: () => isDone, setDone }
+  doneButton.addEventListener('click', () => {
+    setDone(true)
+    if (!isDone) return
+    change.focus({ preventScroll: true }) // the button just pressed has folded away
+    onDone(section)
+  })
+  change.addEventListener('click', () => {
+    setDone(false)
+    doneButton.focus({ preventScroll: true })
+    onDone(section)
+  })
+  return section
 }
 
 function readDraft(date: string, units: Units, sections: Section[]): WorkoutDraft {
@@ -66,6 +105,7 @@ function readDraft(date: string, units: Units, sections: Section[]): WorkoutDraf
       values: s.fields.getTexts(),
       notes: s.notes.value,
       skipped: s.skip.checked,
+      ...(s.isDone() ? { done: true } : {}),
     }
   }
   return { date, units, setBoxes: true, repsBoxes: true, exercises }
@@ -104,6 +144,8 @@ function applyDraft(draft: WorkoutDraft, units: Units, sections: Section[]): voi
     if (saved.skipped) {
       s.skip.checked = true
       s.skip.dispatchEvent(new Event('change')) // greys the exercise out
+    } else if (saved.done) {
+      s.setDone(true)
     }
   }
 }
@@ -145,7 +187,7 @@ export function renderWorkout(container: HTMLElement, profile: Profile, template
   dateField.append(el('span', undefined, 'Date'), dateInput)
 
   const sections = exercises.map((exercise) =>
-    buildSection(exercise, history.find((e) => e.exerciseId === exercise.id), units),
+    buildSection(exercise, history.find((e) => e.exerciseId === exercise.id), units, moveOn),
   )
 
   // Carry on with anything typed earlier but not saved, and remember every change
@@ -155,9 +197,40 @@ export function renderWorkout(container: HTMLElement, profile: Profile, template
     dateInput.value = draft.date
     applyDraft(draft, units, sections)
   }
-  form.addEventListener('input', () => {
-    setDraft(profile.id, template.id, readDraft(dateInput.value, units, sections))
-  })
+  const remember = (): void => setDraft(profile.id, template.id, readDraft(dateInput.value, units, sections))
+  form.addEventListener('input', remember)
+
+  // How far through the workout you are. Stays at the top while you scroll.
+  const progress = el('div', 'workout-progress')
+  progress.setAttribute('role', 'status')
+  const progressText = el('span')
+  const progressBar = el('div', 'progress-track')
+  const progressFill = el('div', 'progress-fill')
+  progressBar.append(progressFill)
+  progress.append(progressText, progressBar)
+  function updateProgress(): void {
+    const total = sections.filter((s) => !s.skip.checked).length
+    const done = sections.filter((s) => s.isDone()).length
+    const complete = total > 0 && done === total
+    progressText.textContent =
+      total === 0 ? 'Everything is skipped' : complete ? 'All done - now save your workout!' : `${done} of ${total} done`
+    progressFill.style.width = `${total === 0 ? 0 : (done / total) * 100}%`
+    progress.classList.toggle('complete', complete)
+  }
+  form.addEventListener('change', updateProgress) // Skip was ticked or unticked
+  updateProgress()
+
+  // After ticking an exercise off, go to the next one still to do, or to Save.
+  function moveOn(from: Section): void {
+    remember()
+    updateProgress()
+    if (!from.isDone()) return
+    const left = (s: Section): boolean => !s.isDone() && !s.skip.checked
+    const next = sections.slice(sections.indexOf(from) + 1).find(left) ?? sections.find(left)
+    const behavior = reducedMotion() ? 'auto' : 'smooth'
+    if (next) next.element.scrollIntoView({ block: 'start', behavior })
+    else save.scrollIntoView({ block: 'center', behavior })
+  }
 
   const message = el('p', 'error')
   message.setAttribute('role', 'alert')
@@ -194,6 +267,14 @@ export function renderWorkout(container: HTMLElement, profile: Profile, template
     }
 
     message.textContent = ''
+    // Someone who ticks exercises off may have stopped early: the rest still hold
+    // last time's numbers, so check before saving those.
+    const unticked = chosen.filter((s) => !s.isDone())
+    if (unticked.length > 0 && unticked.length < chosen.length) {
+      const names = unticked.map((s) => s.exercise.name).join(', ')
+      if (!confirm(`Not ticked as done: ${names}.\n\nSave with the numbers shown anyway? To leave an exercise out, press Cancel and tick Skip on it.`)) return
+    }
+
     const saved: Entry[] = []
     for (const { section, values, notes } of ready) {
       saved.push(addEntry({
@@ -269,10 +350,11 @@ export function renderWorkout(container: HTMLElement, profile: Profile, template
 
   start.append(
     dateField,
-    el('p', 'hint', 'Numbers are filled in from your last session. Change anything that was different, and tick Skip for exercises you did not do.'),
+    el('p', 'hint', 'Numbers are filled in from your last session. Change anything that was different, then press Done. Tick Skip for exercises you did not do.'),
   )
   form.append(
     start,
+    progress,
     ...sections.map((s) => s.element),
     message,
     save,

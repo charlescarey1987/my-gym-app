@@ -16,6 +16,16 @@ export function formatDate(isoDate: string): string {
   })
 }
 
+// 'Today', 'Yesterday', '3 days ago', '2 weeks ago', then the date itself.
+export function describeDaysAgo(isoDate: string, today: string): string {
+  const days = Math.round((Date.parse(today) - Date.parse(isoDate)) / 86_400_000)
+  if (days < 0 || days >= 28) return formatDate(isoDate)
+  if (days === 0) return 'Today'
+  if (days === 1) return 'Yesterday'
+  if (days < 14) return `${days} days ago`
+  return `${Math.floor(days / 7)} weeks ago`
+}
+
 function countSets(sets: number): string {
   return `${sets} ${sets === 1 ? 'set' : 'sets'}`
 }

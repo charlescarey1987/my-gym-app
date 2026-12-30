@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { describeEntry } from './format.ts'
+import { describeDaysAgo, describeEntry, formatDate } from './format.ts'
 import { fromSetReps, fromSets, type Entry } from './types.ts'
 
 const base = { id: 'x', profileId: 'p', exerciseId: 'e', date: '2026-12-20' }
@@ -37,5 +37,17 @@ describe('describeEntry', () => {
     const entry: Entry = { ...base, type: 'bodyweight', reps: 10, sets: 3 }
     expect(describeEntry(entry, metric)).toBe('10 reps x 3 sets (30 total)')
     expect(describeEntry(entry, imperial)).toBe('10 reps x 3 sets (30 total)')
+  })
+})
+
+describe('describeDaysAgo', () => {
+  it('uses words for recent days and the date for older ones', () => {
+    const today = '2026-03-30' // the clocks changed the day before in the UK
+    expect(describeDaysAgo('2026-03-30', today)).toBe('Today')
+    expect(describeDaysAgo('2026-03-29', today)).toBe('Yesterday')
+    expect(describeDaysAgo('2026-03-17', today)).toBe('13 days ago')
+    expect(describeDaysAgo('2026-03-16', today)).toBe('2 weeks ago')
+    expect(describeDaysAgo('2026-03-02', today)).toBe(formatDate('2026-03-02'))
+    expect(describeDaysAgo('2026-03-31', today)).toBe(formatDate('2026-03-31'))
   })
 })

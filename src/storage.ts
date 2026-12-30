@@ -125,7 +125,7 @@ export interface WorkoutDraft {
   units: Units
   repsBoxes?: true // body weight boxes are the reps of each set; older drafts have [reps, sets]
   setBoxes?: true // weights boxes are a weight and reps for each set; older drafts have [weight, reps, sets]
-  exercises: Record<string, { values: string[]; notes: string; skipped: boolean }> // by exercise id
+  exercises: Record<string, { values: string[]; notes: string; skipped: boolean; done?: boolean }> // by exercise id
 }
 
 function loadDrafts(): Record<string, WorkoutDraft> {

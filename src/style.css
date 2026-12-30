@@ -938,25 +938,9 @@ textarea {
   gap: 0.5rem;
 }
 
-.template-item {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.6rem 0.6rem 0.6rem 0.9rem;
-  border-radius: 12px;
-  background: var(--surface);
-  border: 1px solid var(--divider);
-}
-
 .template-text {
   flex: 1;
   min-width: 0;
-}
-
-.template-item .entry-actions {
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: flex-end;
 }
 
 /* Templates page: the name with its exercises underneath */
@@ -1390,11 +1374,11 @@ button.with-icon {
 }
 
 /* Buttons press in slightly when tapped */
-:is(.home, .workout-page) button {
+:is(.home, .workout-page, .exercises-page) button {
   transition: transform 0.12s ease-out;
 }
 
-:is(.home, .workout-page) button:active {
+:is(.home, .workout-page, .exercises-page) button:active {
   transform: scale(0.97);
 }
 
@@ -1414,27 +1398,27 @@ button.with-icon {
 }
 
 /* Everything below plays once, when you arrive on the page */
-:is(.home, .workout-page).entering > *,
-.entering .workout-item {
+:is(.home, .workout-page, .exercises-page).entering > *,
+.entering :is(.workout-item, .exercise-group) {
   animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
 }
 
-:is(.home, .workout-page).entering > :nth-child(2) {
+:is(.home, .workout-page, .exercises-page).entering > :nth-child(2) {
   animation-delay: 0.07s;
 }
 
-:is(.home, .workout-page).entering > :nth-child(3),
-.entering .workout-item:nth-child(2) {
+:is(.home, .workout-page, .exercises-page).entering > :nth-child(3),
+.entering :is(.workout-item, .exercise-group):nth-child(2) {
   animation-delay: 0.14s;
 }
 
-:is(.home, .workout-page).entering > :nth-child(4),
-.entering .workout-item:nth-child(3) {
+:is(.home, .workout-page, .exercises-page).entering > :nth-child(4),
+.entering :is(.workout-item, .exercise-group):nth-child(3) {
   animation-delay: 0.21s;
 }
 
-:is(.home, .workout-page).entering > :nth-child(n + 5),
-.entering .workout-item:nth-child(n + 4) {
+:is(.home, .workout-page, .exercises-page).entering > :nth-child(n + 5),
+.entering :is(.workout-item, .exercise-group):nth-child(n + 4) {
   animation-delay: 0.28s;
 }
 
@@ -1709,4 +1693,324 @@ button.with-icon {
   50% {
     transform: scale(1.07);
   }
+}
+
+/* Exercises page */
+.page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.page-head h1 {
+  margin: 0;
+}
+
+.page-hint {
+  margin: 0.25rem 0 1rem;
+}
+
+.find-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.search-box {
+  position: relative;
+  display: block;
+}
+
+.search-box .icon {
+  position: absolute;
+  top: 50%;
+  left: 0.9rem;
+  color: var(--muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.search-box input {
+  min-height: 48px;
+  padding-left: 2.75rem;
+  border-radius: 999px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chip {
+  --tint: var(--primary);
+  padding: 0.4rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.chip.cardio {
+  --tint: var(--violet);
+}
+
+.chip.bodyweight {
+  --tint: var(--success);
+}
+
+.chip[aria-pressed='true'] {
+  border-color: var(--tint);
+  background: color-mix(in srgb, var(--tint) 20%, transparent);
+  color: var(--tint);
+}
+
+.exercise-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.exercise-group {
+  gap: 0.25rem;
+}
+
+.exercise-group h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+}
+
+.group-count {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.exercise-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.exercise-row {
+  display: flex;
+  align-items: center;
+}
+
+.exercise-row + .exercise-row {
+  border-top: 1px solid var(--divider);
+}
+
+.exercise-pick {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.7rem 0;
+  border: none;
+  background: none;
+  text-align: left;
+}
+
+.exercise-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.exercise-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.exercise-last {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row-settings {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--muted);
+}
+
+/* The exercise you have just added lights up for a moment */
+.exercise-row.just-added {
+  animation: glow 2s ease-out;
+}
+
+@keyframes glow {
+  from {
+    background: color-mix(in srgb, var(--primary) 40%, transparent);
+  }
+}
+
+.nothing-found {
+  align-items: center;
+  padding: 1.5rem 1rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Choosing the type of a new exercise */
+.type-choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.type-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.75rem 0.25rem;
+  border: 1px solid var(--field-border);
+  border-radius: 12px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+
+.type-choice input {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  margin: 0;
+  opacity: 0; /* the whole box is the button */
+  cursor: pointer;
+}
+
+.type-choice:has(:checked) {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.type-choice:has(:focus-visible) {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Workout: how many exercises are done, always in view */
+.workout-progress {
+  position: sticky;
+  top: calc(0.5rem + env(safe-area-inset-top));
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.65rem 1rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 40%);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.progress-track {
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--field);
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+  transition:
+    width 0.45s cubic-bezier(0.2, 0.7, 0.3, 1),
+    background 0.45s;
+}
+
+.workout-progress.complete {
+  color: var(--success);
+}
+
+.complete .progress-fill {
+  background: var(--success);
+}
+
+.workout-item {
+  scroll-margin-top: calc(5.5rem + env(safe-area-inset-top)); /* clear of the progress bar */
+}
+
+/* An exercise ticked off folds away to its name and result */
+button.done-button {
+  border-color: var(--success);
+  color: var(--success);
+  font-weight: 600;
+}
+
+.item-tick {
+  display: none;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--success);
+  color: #06281a;
+}
+
+.item-tick .icon {
+  width: 28px;
+  height: 28px;
+  stroke-dasharray: 20;
+  stroke-width: 2.8;
+}
+
+.done-result,
+.change-done {
+  display: none;
+}
+
+.workout-item.done {
+  border-color: color-mix(in srgb, var(--success) 55%, transparent);
+}
+
+.workout-item.done .item-tick {
+  display: flex;
+  animation: pop 0.4s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.workout-item.done .item-tick .icon {
+  animation: draw 0.35s ease-out 0.15s backwards;
+}
+
+.workout-item.done .done-result {
+  display: block;
+  margin: 0;
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+
+.workout-item.done .change-done {
+  display: block;
+}
+
+.workout-item.done :is(.icon-badge, .skip-toggle, .workout-item-body, .hint) {
+  display: none;
+}
+
+button.create-plan {
+  margin-top: 1.5rem;
 }

@@ -1,12 +1,11 @@
 // Workout templates: a saved, named list of exercises such as "Push day".
-//   - renderTemplatesSection: create, edit, delete and start templates
-//     (shown on the Exercises tab)
-//   - buildTemplateForm: the create / edit form (also used by the Templates page)
+//   - renderTemplateItem: one template in a list (Templates page and Home)
+//   - buildTemplateForm: the create / edit form (used by the Templates page)
 //   - renderTemplateStarters: quick-start buttons (shown on the Log screen)
 
 import { el } from '../dom.ts'
 import { navigate } from '../router.ts'
-import { addTemplate, deleteTemplate, getDraft, getExercises, getTemplates, updateTemplate } from '../storage.ts'
+import { addTemplate, getDraft, getExercises, getTemplates, updateTemplate } from '../storage.ts'
 import { EXERCISE_TYPES, MAX_TEMPLATE_NAME_LENGTH, type Profile, type Template } from '../types.ts'
 
 // One template in a list: tap it to start it, or carry on if it is part filled in
@@ -47,70 +46,6 @@ export function renderTemplateStarters(container: HTMLElement, profile: Profile)
   }
   card.append(row)
   container.append(card)
-}
-
-// `onChange` runs after something is saved or deleted, so the whole screen can redraw.
-export function renderTemplatesSection(
-  container: HTMLElement,
-  profile: Profile,
-  onChange: () => void,
-): void {
-  const section = el('section', 'templates')
-  container.append(section)
-  draw(null)
-
-  function draw(editingId: string | null): void {
-    section.replaceChildren()
-    section.append(el('h2', 'section-title', 'Exercise Plans'))
-
-    const exercises = getExercises()
-    const nameOf = (id: string): string => exercises.find((e) => e.id === id)?.name ?? 'Unknown exercise'
-    const templates = getTemplates(profile.id)
-
-    if (templates.length === 0) {
-      section.append(
-        el('p', 'hint', 'Save a favourite set of exercises, like "Push day". Then start it from here and log them all in one go.'),
-      )
-    }
-
-    const list = el('ul', 'exercise-list')
-    for (const template of templates) {
-      const item = el('li', 'template-item')
-
-      const text = el('div', 'template-text')
-      text.append(
-        el('div', 'exercise-name', template.name),
-        el('div', 'history-date', template.exerciseIds.map(nameOf).join(', ')),
-      )
-
-      const start = el('button', 'primary', 'Start')
-      start.setAttribute('aria-label', `Start ${template.name}`)
-      start.addEventListener('click', () => navigate('workout', template.id))
-
-      const edit = el('button', undefined, 'Edit')
-      edit.setAttribute('aria-label', `Edit ${template.name}`)
-      edit.addEventListener('click', () => draw(template.id))
-
-      const remove = el('button', 'danger', 'Delete')
-      remove.setAttribute('aria-label', `Delete ${template.name}`)
-      remove.addEventListener('click', () => {
-        if (!confirm(`Delete the exercise plan "${template.name}"? Workouts you already logged are not affected.`)) return
-        deleteTemplate(template.id)
-        onChange()
-      })
-
-      const actions = el('div', 'entry-actions')
-      actions.append(start, edit, remove)
-      item.append(text, actions)
-      list.append(item)
-    }
-    section.append(list)
-
-    const editing = editingId ? templates.find((t) => t.id === editingId) ?? null : null
-    const form = buildTemplateForm(profile, editing, onChange, editing ? () => draw(null) : undefined)
-    section.append(form)
-    if (editing) form.scrollIntoView({ block: 'nearest' })
-  }
 }
 
 // The create / edit form. `existing` is the template being edited, or null for a
