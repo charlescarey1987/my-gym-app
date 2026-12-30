@@ -14,9 +14,6 @@ export interface Profile {
   photo?: string // small JPEG data URL (see photo.ts); missing means show the initial
   weightUnit?: WeightUnit // missing means kg
   distanceUnit?: DistanceUnit // missing means km
-  // Privacy (see pin.ts). A PIN is stored only as a salted hash, never as typed.
-  pinHash?: string // missing means no PIN
-  pinSalt?: string
 }
 
 // The kinds of exercise. A "union type": it can only be one of these words.

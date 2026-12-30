@@ -98,18 +98,10 @@ export function parseBackup(fileText: string): BackupData | string {
     if (photo !== undefined && !isValidPhoto(photo)) {
       return `${label} has an invalid picture.`
     }
-    // Privacy settings are optional (older backups don't have them).
-    const pinHash = raw.pinHash
-    const pinSalt = raw.pinSalt
-    const hasPin = pinHash !== undefined || pinSalt !== undefined
-    if (hasPin && (text(pinHash, 200) === null || text(pinSalt, 200) === null)) {
-      return `${label} has an invalid PIN.`
-    }
     profiles.push({
       id,
       name,
       colour,
-      ...(hasPin ? { pinHash: pinHash as string, pinSalt: pinSalt as string } : {}),
       ...(photo ? { photo } : {}),
       ...(weightUnit ? { weightUnit } : {}),
       ...(distanceUnit ? { distanceUnit } : {}),

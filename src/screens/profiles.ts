@@ -37,10 +37,6 @@ export function renderProfiles(container: HTMLElement, onSelect: () => void): vo
     const choose = el('button', 'profile-pick')
     const label = el('span', 'profile-label')
     label.append(el('span', undefined, profile.name))
-    if (profile.pinHash) {
-      choose.setAttribute('aria-label', `${profile.name} (PIN needed)`)
-      label.append(renderIcon('lock', 'icon'))
-    }
     choose.append(renderAvatar(profile, 'large'), label)
     choose.addEventListener('click', () => {
       setActiveProfileId(profile.id)

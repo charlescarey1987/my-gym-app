@@ -2428,20 +2428,6 @@ button.create-plan {
   padding: 0 1rem 1rem;
 }
 
-.state-pill {
-  padding: 0.1rem 0.7rem;
-  border-radius: 999px;
-  background: var(--field);
-  color: var(--text-2);
-  font-size: 0.85rem;
-  font-weight: 700;
-}
-
-.state-pill.on {
-  background: var(--success);
-  color: #06281a;
-}
-
 /* Online sync: what is happening, with an icon */
 .sync-status {
   display: flex;
@@ -2483,7 +2469,7 @@ button.create-plan {
   }
 }
 
-/* Screens before a profile is open: sign-in, "Who's training?" and the PIN */
+/* Screens before a profile is open: sign-in and "Who's training?" */
 .hero {
   display: flex;
   flex-direction: column;
@@ -2612,12 +2598,6 @@ button.create-plan {
   overflow-wrap: anywhere;
 }
 
-.profile-label .icon {
-  width: 17px;
-  height: 17px;
-  color: var(--muted);
-}
-
 .profile-tile .row-settings {
   position: absolute;
   top: 0.15rem;
@@ -2648,31 +2628,6 @@ button.create-plan {
 
 .gate-page .swatches {
   justify-content: center;
-}
-
-/* The PIN screen */
-.pin-card {
-  align-items: center;
-  text-align: center;
-}
-
-.pin-card input {
-  max-width: 220px;
-  font-size: 1.5rem;
-  letter-spacing: 0.3em;
-  text-align: center;
-}
-
-.pin-card input::placeholder {
-  letter-spacing: normal;
-}
-
-.pin-card button {
-  width: 100%;
-}
-
-.pin-card .hint:empty {
-  display: none;
 }
 
 /* Pictures pop in one after another when you arrive */

@@ -22,8 +22,6 @@ import { renderProgress } from './screens/progress.ts'
 import { renderStopwatchScreen } from './screens/stopwatch.ts'
 import { renderTemplatesPage } from './screens/templates-page.ts'
 import { renderWorkout } from './screens/workout.ts'
-import { renderPinGate } from './screens/pin-gate.ts'
-import { lockAll, needsPin } from './pin.ts'
 import { initUpdateBanner } from './update-banner.ts'
 import { decideStart } from './start-profile.ts'
 import {
@@ -42,7 +40,7 @@ import {
 const app = document.querySelector<HTMLDivElement>('#app')!
 
 // True until a profile has been opened since signing in (or starting the app).
-// After that, deleting a profile or leaving its PIN screen must show the picker.
+// After that, deleting a profile must show the picker.
 let autoOpen = true
 // True while the "Loading" screen is up, waiting for the first sync.
 let waitingForSync = false
@@ -100,7 +98,6 @@ function render(): void {
   // Online sync set up but nobody signed in: show the sign-in screen first.
   const auth = getAuthState()
   if (auth !== 'signed-in') {
-    lockAll() // signing out locks every PIN-protected profile too
     const gate = el('main')
     app.replaceChildren(gate)
     if (auth === 'signed-out') {
@@ -118,7 +115,6 @@ function render(): void {
 
   // Blocked by an administrator: nothing else can be opened.
   if (getAccess() === 'blocked') {
-    lockAll()
     const gate = el('main')
     app.replaceChildren(gate)
     renderBlocked(gate)
@@ -147,10 +143,8 @@ function render(): void {
   const main = el('main')
   app.replaceChildren(main)
 
-  // No profile chosen yet: show the profile picker (no tab bar). Reaching this
-  // screen locks every PIN-protected profile again.
+  // No profile chosen yet: show the profile picker (no tab bar).
   if (!profile) {
-    lockAll()
     lastScreen = previousScreen
     if (justArrived('profiles')) main.classList.add('entering')
     renderProfiles(main, render)
@@ -158,15 +152,6 @@ function render(): void {
   }
 
   autoOpen = false
-
-  // A profile with a PIN stays locked until the PIN is typed (once per session).
-  if (needsPin(profile)) {
-    renderPinGate(main, profile, render, () => {
-      setActiveProfileId(null)
-      render()
-    })
-    return
-  }
 
   const { route, param } = getRoute()
   main.classList.add('has-tabs')

@@ -10,7 +10,6 @@ import { renderBackupCard } from './backup.ts'
 import { renderDeleteCard } from './delete-card.ts'
 import { renderExerciseDataCard } from './exercise-data-card.ts'
 import { renderUnitsCard } from './settings.ts'
-import { renderPrivacyCard } from './privacy-card.ts'
 import { renderSyncCard } from './sync-card.ts'
 import { createPhotoPicker } from './photo-picker.ts'
 
@@ -72,7 +71,6 @@ export function renderProfileSettings(container: HTMLElement, profile: Profile, 
   card.append(iconHeading('user', 'Your profile'), picker.element, nameForm)
   container.append(card)
   renderUnitsCard(container, profile)
-  renderPrivacyCard(container, profile)
   renderSyncCard(container)
   renderBackupCard(container, onDataChanged)
   renderExerciseDataCard(container, profile)

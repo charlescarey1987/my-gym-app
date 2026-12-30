@@ -25,8 +25,9 @@ export function toRemote(table: SyncTable, row: unknown): RemoteRow {
         photo: p.photo ?? null,
         weight_unit: p.weightUnit ?? null,
         distance_unit: p.distanceUnit ?? null,
-        pin_hash: p.pinHash ?? null,
-        pin_salt: p.pinSalt ?? null,
+        // PINs were removed from the app: clear any that an older version saved.
+        pin_hash: null,
+        pin_salt: null,
         deleted_at: null,
       }
     }
@@ -72,10 +73,6 @@ export function fromRemote(table: SyncTable, r: RemoteRow): { id: string } | nul
       if (typeof r.photo === 'string' && isValidPhoto(r.photo)) p.photo = r.photo
       if (r.weight_unit === 'kg' || r.weight_unit === 'lb') p.weightUnit = r.weight_unit
       if (r.distance_unit === 'km' || r.distance_unit === 'mi') p.distanceUnit = r.distance_unit
-      if (isText(r.pin_hash, 200) && isText(r.pin_salt, 200)) {
-        p.pinHash = r.pin_hash
-        p.pinSalt = r.pin_salt
-      }
       return p
     }
     case 'exercises': {

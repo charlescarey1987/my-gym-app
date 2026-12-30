@@ -227,7 +227,10 @@ export function replaceAllData(data: BackupData): void {
 // --- Profiles ---
 
 export function getProfiles(): Profile[] {
-  return load<Profile>(KEYS.profiles)
+  // PINs were removed from the app: leave out any that an older version saved.
+  return load<Profile & { pinHash?: string; pinSalt?: string }>(KEYS.profiles).map(
+    ({ pinHash: _hash, pinSalt: _salt, ...profile }) => profile,
+  )
 }
 
 export const MAX_PROFILE_NAME_LENGTH = 30
@@ -288,25 +291,6 @@ export function setProfileUnits(profileId: string, units: Units): void {
     getProfiles().map((p) =>
       p.id === profileId ? { ...p, weightUnit: units.weight, distanceUnit: units.distance } : p,
     ),
-  )
-}
-
-// Set (or, with null, remove) a profile's PIN. Pass the hash from pin.ts.
-export function setProfilePin(profileId: string, pin: { pinHash: string; pinSalt: string } | null): void {
-  save(
-    KEYS.profiles,
-    getProfiles().map((p) => {
-      if (p.id !== profileId) return p
-      const next: Profile = { ...p }
-      if (pin) {
-        next.pinHash = pin.pinHash
-        next.pinSalt = pin.pinSalt
-      } else {
-        delete next.pinHash
-        delete next.pinSalt
-      }
-      return next
-    }),
   )
 }
 
