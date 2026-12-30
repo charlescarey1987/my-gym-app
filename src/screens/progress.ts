@@ -32,7 +32,7 @@ import {
   type DayPoint,
 } from '../stats.ts'
 import { getEntries, getExercises } from '../storage.ts'
-import type { Entry, ExerciseType, Profile } from '../types.ts'
+import { EXERCISE_TYPES, type Entry, type ExerciseType, type Profile } from '../types.ts'
 import {
   formatDistance,
   formatPaceWithUnit,
@@ -338,7 +338,81 @@ export function renderProgress(container: HTMLElement, profile: Profile, exercis
   }
 }
 
-// Everything: totals, the weight lifted per day, and a row for each exercise.
+// The kind of exercise chosen under "Your exercises", if any. Remembered so it is
+// still open when you come back from looking at one of them.
+let chosenType: ExerciseType | null = null
+
+// "Your exercises": choose Cardio, Weights or Body Weight, and the ones you have
+// logged slide open underneath. Choosing the same one again closes it.
+function renderExercisePicker(entries: Entry[], nameOf: (id: string) => string, units: Units): HTMLElement {
+  const byExercise = new Map<string, Entry[]>() // the latest one you did comes first
+  for (const entry of entries) byExercise.set(entry.exerciseId, [...(byExercise.get(entry.exerciseId) ?? []), entry])
+  const ofType = (type: ExerciseType): [string, Entry[]][] => [...byExercise].filter(([, own]) => own[0].type === type)
+
+  const card = el('section', 'card flush exercise-picker')
+  const hint = el('p', 'hint')
+  const choices = el('div', 'type-choices')
+  const area = el('div', 'picked-exercises')
+  const buttons = EXERCISE_TYPES.map(({ type, title }) => {
+    const count = ofType(type).length
+    const button = el('button', `type-choice ${type}`)
+    button.type = 'button'
+    button.append(
+      renderTypeBadge(type),
+      el('span', undefined, title),
+      el('span', 'choice-count', count === 0 ? 'None yet' : count === 1 ? '1 exercise' : `${count} exercises`),
+    )
+    button.addEventListener('click', () => choose(chosenType === type ? null : type))
+    choices.append(button)
+    return button
+  })
+
+  function renderRow([id, own]: [string, Entry[]], position: number): HTMLLIElement {
+    const { stats, metrics } = describeExercise(own, units)
+    const row = el('li', 'exercise-row')
+    row.style.setProperty('--i', String(Math.min(position, 8))) // they arrive one after another
+    const pick = el('button', `exercise-pick ${own[0].type}`)
+    pick.type = 'button'
+    const text = el('span', 'exercise-text')
+    text.append(el('span', 'exercise-title', nameOf(id)), el('span', 'exercise-last', `${stats[0][0]}: ${stats[0][1]}`))
+    pick.append(renderTypeBadge(own[0].type), text)
+    if (metrics[0].points.length > 1) pick.append(renderSparkline(metrics[0].points))
+    pick.addEventListener('click', () => navigate('progress', id))
+    row.append(pick)
+    return row
+  }
+
+  function draw(): void {
+    EXERCISE_TYPES.forEach(({ type }, i) => buttons[i].setAttribute('aria-pressed', String(type === chosenType)))
+    const found = chosenType ? ofType(chosenType) : []
+    hint.textContent = found.length > 0 ? 'Tap an exercise to see how you are improving.' : 'Choose what you want to look at.'
+    if (!chosenType) area.replaceChildren()
+    else if (found.length === 0) area.replaceChildren(el('p', 'hint none-logged', 'Nothing logged here yet.'))
+    else {
+      const list = el('ul', 'exercise-rows')
+      list.append(...found.map(renderRow))
+      area.replaceChildren(list)
+    }
+  }
+
+  function choose(type: ExerciseType | null): void {
+    const before = area.offsetHeight
+    chosenType = type
+    area.classList.add('revealing') // the rows slide in, but not when the page is only redrawn
+    draw()
+    if (reducedMotion()) return
+    area.animate(
+      [{ height: `${before}px`, overflow: 'hidden' }, { height: `${area.offsetHeight}px`, overflow: 'hidden' }],
+      { duration: 320, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' },
+    )
+  }
+
+  draw()
+  card.append(iconHeading('trophy', 'Your exercises'), hint, choices, area)
+  return card
+}
+
+// Everything: totals, your exercises, and the weight lifted per day.
 function drawEverything(container: HTMLElement, entries: Entry[], nameOf: (id: string) => string, units: Units): void {
   container.append(el('h1', undefined, 'Progress'))
 
@@ -350,26 +424,7 @@ function drawEverything(container: HTMLElement, entries: Entry[], nameOf: (id: s
   if (total > 0) tiles.append(statTile('dumbbell', `${units.weight} lifted in total`, total.toLocaleString(), true))
   container.append(tiles)
 
-  // One row per exercise, the latest one you did first.
-  const card = el('section', 'card flush')
-  card.append(iconHeading('trophy', 'Your exercises'), el('p', 'hint', 'Tap one to see how you are improving.'))
-  const list = el('ul', 'exercise-rows')
-  for (const id of new Set(entries.map((e) => e.exerciseId))) {
-    const own = entries.filter((e) => e.exerciseId === id)
-    const { stats, metrics } = describeExercise(own, units)
-    const row = el('li', 'exercise-row')
-    const pick = el('button', `exercise-pick ${own[0].type}`)
-    pick.type = 'button'
-    const text = el('span', 'exercise-text')
-    text.append(el('span', 'exercise-title', nameOf(id)), el('span', 'exercise-last', `${stats[0][0]}: ${stats[0][1]}`))
-    pick.append(renderTypeBadge(own[0].type), text)
-    if (metrics[0].points.length > 1) pick.append(renderSparkline(metrics[0].points))
-    pick.addEventListener('click', () => navigate('progress', id))
-    row.append(pick)
-    list.append(row)
-  }
-  card.append(list)
-  container.append(card)
+  container.append(renderExercisePicker(entries, nameOf, units))
 
   if (lifted.length > 1) {
     renderChartCard(container, [{ label: 'Weight', title: 'Weight lifted per day', unit: units.weight, points: lifted }], TYPE_COLOURS.weights, false)
