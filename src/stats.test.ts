@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  bestDate,
   bestEntryIds,
   distanceByDay,
   formatPace,
@@ -172,6 +173,13 @@ describe('onlyCardio / onlyWeights', () => {
 })
 
 describe('personalBests', () => {
+  it('bestDate is the later of the longest and the fastest for cardio', () => {
+    const cardio = { type: 'cardio' as const, exerciseId: 'x', longestKm: 5, longestDate: '2026-12-01', fastestPace: 5, fastestDate: '2026-12-09' }
+    expect(bestDate(cardio)).toBe('2026-12-09')
+    expect(bestDate({ ...cardio, longestDate: '2026-12-20' })).toBe('2026-12-20')
+    expect(bestDate({ type: 'weights', exerciseId: 'x', heaviestKg: 50, heaviestDate: '2026-11-30' })).toBe('2026-11-30')
+  })
+
   function withExercise<T extends WeightsEntry | CardioEntry>(entry: T, exerciseId: string): T {
     return { ...entry, exerciseId }
   }

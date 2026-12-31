@@ -1,6 +1,7 @@
 // Simple line icons for the tab bar and Home, drawn on a 24 x 24 grid.
 
 import { el } from './dom.ts'
+import type { TestKind } from './fitness-tests.ts'
 import type { ExerciseType } from './types.ts'
 
 const PATHS = {
@@ -59,6 +60,22 @@ const TYPE_ICONS: Record<ExerciseType, IconName> = { cardio: 'pulse', weights: '
 export function renderTypeBadge(type: ExerciseType): HTMLElement {
   const badge = el('span', `icon-badge ${type}`)
   badge.append(renderIcon(TYPE_ICONS[type], 'icon'))
+  return badge
+}
+
+// The same for a physical challenge.
+const TEST_ICONS: Record<TestKind, [icon: IconName, colour: string]> = {
+  reps: ['body', 'bodyweight'],
+  time: ['pulse', 'cardio'],
+  longtime: ['pulse', 'cardio'],
+  hold: ['body', 'bodyweight'],
+  grip: ['dumbbell', 'weights'],
+  jump: ['scale', 'jump'],
+}
+export function renderTestBadge(kind: TestKind): HTMLElement {
+  const [icon, colour] = TEST_ICONS[kind]
+  const badge = el('span', `icon-badge ${colour}`)
+  badge.append(renderIcon(icon, 'icon'))
   return badge
 }
 

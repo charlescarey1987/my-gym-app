@@ -151,6 +151,28 @@ export interface Template {
   exerciseIds: string[]
 }
 
+// The physical challenges on the Challenge page (see fitness-tests.ts).
+export type FitnessTestId =
+  | 'situps-2min'
+  | 'pressups-2min'
+  | 'pullups-2min'
+  | 'dips-2min'
+  | 'squats-2min'
+  | 'plank'
+  | 'run-1.5mile'
+  | 'marathon'
+  | 'grip'
+  | 'standing-jump'
+
+// One result of a physical challenge.
+export interface TestResult {
+  id: string
+  profileId: string
+  test: FitnessTestId
+  date: string // e.g. '2026-12-31'
+  value: number // reps, seconds, kg or cm, depending on the test
+}
+
 // Everything the app stores, as saved to / loaded from a backup file.
 export interface BackupData {
   app: 'gym-buddy'
@@ -160,6 +182,7 @@ export interface BackupData {
   exercises: Exercise[]
   entries: Entry[]
   templates: Template[]
+  testResults: TestResult[]
 }
 
 // An entry is a cardio, weights or body weight one.

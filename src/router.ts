@@ -18,7 +18,7 @@ export const ROUTES: { route: TabRoute; label: string; icon: IconName }[] = [
   { route: 'exercises', label: 'Exercises', icon: 'dumbbell' },
   { route: 'templates', label: 'Exercise Plans', icon: 'clipboard' },
   { route: 'progress', label: 'Progress', icon: 'chart' },
-  { route: 'stopwatch', label: 'Stop Watch', icon: 'stopwatch' },
+  { route: 'stopwatch', label: 'Challenge', icon: 'stopwatch' },
 ]
 
 export interface CurrentRoute {

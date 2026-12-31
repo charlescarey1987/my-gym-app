@@ -1,4 +1,4 @@
-// The rest timer card shown on the Stop Watch screen and while logging a template.
+// The rest timer card shown on the Challenge screen and while logging a template.
 // Idle: pick a length and press Start. Running: countdown with +/-15 s and Stop.
 // Finished: "Rest over" message (the phone also beeps and vibrates).
 

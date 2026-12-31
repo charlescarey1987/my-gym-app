@@ -1,15 +1,19 @@
-// The Stop Watch screen: a stopwatch that counts up, and the rest timer.
+// The Challenge screen: a stopwatch that counts up, the rest timer, and the
+// physical challenges.
 
 import { el } from '../dom.ts'
 import { iconButton, iconHeading, renderIcon } from '../icons.ts'
 import { elapsedMs, formatElapsed, isRunning, reset, start, stop } from '../stopwatch.ts'
+import type { Profile } from '../types.ts'
+import { renderFitnessTests } from './fitness-tests.ts'
 import { buildRing, renderRestTimer } from './rest-timer.ts'
 
-export function renderStopwatchScreen(container: HTMLElement): void {
+export function renderStopwatchScreen(container: HTMLElement, profile: Profile, arrived: boolean): void {
   container.classList.add('stopwatch-page')
-  container.append(el('h1', undefined, 'Stop Watch'))
+  container.append(el('h1', undefined, 'Challenge'))
   renderStopwatch(container)
   renderRestTimer(container)
+  renderFitnessTests(container, profile, arrived)
 }
 
 function renderStopwatch(container: HTMLElement): void {

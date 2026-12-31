@@ -20,6 +20,7 @@ function validBackup() {
       { id: 'n3', profileId: 'p1', exerciseId: 'e3', date: '2026-12-19', type: 'bodyweight', reps: 10, sets: 3 },
     ],
     templates: [{ id: 't1', profileId: 'p1', name: 'Push day', exerciseIds: ['e2', 'e1'] }],
+    testResults: [{ id: 'r1', profileId: 'p1', test: 'run-1.5mile', date: '2026-12-19', value: 645 }],
   }
 }
 
@@ -42,6 +43,7 @@ describe('parseBackup: accepts good files', () => {
       b.profiles = []
       b.entries = []
       b.templates = []
+      b.testResults = []
     })
     expect(typeof result).toBe('object')
   })

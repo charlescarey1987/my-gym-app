@@ -1,13 +1,13 @@
 // The Home screen: a quick summary and your personal bests.
 
 import { isAdmin } from '../access.ts'
-import { countUp } from '../animate.ts'
+import { countUp, reducedMotion } from '../animate.ts'
 import { daysAgo, todayLocal, weekOf } from '../dates.ts'
 import { el } from '../dom.ts'
 import { describeEntry, formatDate } from '../format.ts'
 import { iconButton, iconHeading, renderIcon, renderTypeBadge, type IconName } from '../icons.ts'
 import { navigate } from '../router.ts'
-import { daysTrained, lastWorkout, personalBests, weekStreak, type PersonalBest } from '../stats.ts'
+import { bestDate, daysTrained, lastWorkout, personalBests, weekStreak, type PersonalBest } from '../stats.ts'
 import { getEntries, getExercises, getTemplates } from '../storage.ts'
 import type { Entry, Profile } from '../types.ts'
 import { formatDistance, formatPaceWithUnit, formatWeight, unitsOf, type Units } from '../units.ts'
@@ -103,6 +103,11 @@ function renderBest(best: PersonalBest, name: string, units: Units, isNew: boole
   return row
 }
 
+// How many personal bests show before "Show all" is tapped, and whose list is open.
+// Remembered so it doesn't close when Home is redrawn, e.g. after a sync.
+const BESTS_SHOWN = 5
+let bestsOpenFor: string | null = null
+
 // The week card and personal bests, with `between` shown between the two.
 // Only for a profile that has workouts.
 function renderSummary(container: HTMLElement, profile: Profile, entries: Entry[], between: HTMLElement): void {
@@ -112,14 +117,38 @@ function renderSummary(container: HTMLElement, profile: Profile, entries: Entry[
 
   container.append(renderWeek(entries), between)
 
-  const bests = personalBests(entries).sort((a, b) => nameOf(a.exerciseId).localeCompare(nameOf(b.exerciseId)))
+  // The most recent bests first.
+  const bests = personalBests(entries).sort(
+    (a, b) => bestDate(b).localeCompare(bestDate(a)) || nameOf(a.exerciseId).localeCompare(nameOf(b.exerciseId)),
+  )
   const bestsCard = el('section', 'card flush')
   bestsCard.append(iconHeading('trophy', 'Personal bests'))
   const bestList = el('ul', 'pb-list')
-  for (const best of bests) {
-    bestList.append(renderBest(best, nameOf(best.exerciseId), units, isNewBest(best, entries)))
-  }
+  const rows = bests.map((best) => renderBest(best, nameOf(best.exerciseId), units, isNewBest(best, entries)))
+  bestList.append(...rows)
   bestsCard.append(bestList)
+  if (rows.length > BESTS_SHOWN) {
+    const more = el('button')
+    more.type = 'button'
+    const update = (): void => {
+      const open = bestsOpenFor === profile.id
+      for (const row of rows.slice(BESTS_SHOWN)) row.hidden = !open
+      more.textContent = open ? 'Show fewer' : `Show all ${rows.length}`
+      more.setAttribute('aria-expanded', String(open))
+    }
+    more.addEventListener('click', () => {
+      const before = bestList.offsetHeight
+      bestsOpenFor = bestsOpenFor === profile.id ? null : profile.id
+      update()
+      if (reducedMotion()) return
+      bestList.animate(
+        [{ height: `${before}px`, overflow: 'hidden' }, { height: `${bestList.offsetHeight}px`, overflow: 'hidden' }],
+        { duration: 320, easing: 'cubic-bezier(0.2, 0.7, 0.3, 1)' },
+      )
+    })
+    update()
+    bestsCard.append(more)
+  }
   container.append(bestsCard)
 }
 

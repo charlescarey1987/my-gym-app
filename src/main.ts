@@ -189,7 +189,7 @@ function render(): void {
       renderAdmin(main)
       break
     case 'stopwatch':
-      renderStopwatchScreen(main)
+      renderStopwatchScreen(main, profile, arrived)
       break
   }
 

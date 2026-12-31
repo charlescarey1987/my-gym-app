@@ -2,6 +2,7 @@
 // (damaged, edited by hand, or not ours at all), so every field is verified and
 // we build clean copies containing only the fields we know about.
 
+import { isTestId, isTestValue } from './fitness-tests.ts'
 import { isValidPhoto } from './photo.ts'
 import {
   EXERCISE_TYPES,
@@ -13,6 +14,7 @@ import {
   type Exercise,
   type Profile,
   type Template,
+  type TestResult,
   parseSetDetails,
   parseSetReps,
 } from './types.ts'
@@ -219,6 +221,25 @@ export function parseBackup(fileText: string): BackupData | string {
     }
   }
 
+  // --- Challenge results (optional: older backups don't have them) ---
+  const testResults: TestResult[] = []
+  const testResultIds = new Set<string>()
+  const rawResults: unknown = data.testResults ?? []
+  if (!Array.isArray(rawResults)) return 'This backup has damaged challenge results.'
+  for (const [i, raw] of rawResults.entries()) {
+    const label = `Challenge result ${i + 1}`
+    if (!isRecord(raw)) return `${label} is damaged.`
+    const id = text(raw.id)
+    const profileId = text(raw.profileId)
+    if (!id || !profileId || !isTestId(raw.test) || !isValidDate(raw.date) || !isTestValue(raw.value)) {
+      return `${label} has a missing or invalid field.`
+    }
+    if (testResultIds.has(id)) return `${label} is a duplicate.`
+    testResultIds.add(id)
+    if (!profileIds.has(profileId)) return `${label} belongs to a profile that isn't in the backup.`
+    testResults.push({ id, profileId, test: raw.test, date: raw.date, value: raw.value })
+  }
+
   return {
     app: 'gym-buddy',
     version: 1,
@@ -227,5 +248,6 @@ export function parseBackup(fileText: string): BackupData | string {
     exercises,
     entries,
     templates,
+    testResults,
   }
 }

@@ -39,7 +39,7 @@ export function lastWorkout(entries: Entry[]): { date: string; exercises: Entry[
 }
 
 // Combine several entries on the same date into one number, oldest date first.
-function byDay<T extends { date: string }>(
+export function byDay<T extends { date: string }>(
   items: T[],
   combine: (sameDay: T[]) => number,
 ): DayPoint[] {
@@ -107,6 +107,13 @@ export interface BodyweightBest {
 }
 
 export type PersonalBest = WeightsBest | CardioBest | BodyweightBest
+
+// The day a best was set; the later one, if there are two (longest and fastest).
+export function bestDate(best: PersonalBest): string {
+  if (best.type === 'weights') return best.heaviestDate
+  if (best.type === 'bodyweight') return best.mostRepsDate
+  return best.longestDate > best.fastestDate ? best.longestDate : best.fastestDate
+}
 
 // The best result for every exercise in the list. When two sessions tie, the
 // date shown is the first time the record was reached.

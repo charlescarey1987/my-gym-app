@@ -1,10 +1,10 @@
 // The "Exercise data" card on Settings: deletes everything this profile has
-// logged, after asking in a pop-up. The profile itself, the list of exercises and
+// logged, and their challenge results, after asking in a pop-up. The profile itself, the list of exercises and
 // the exercise plans stay.
 
 import { el } from '../dom.ts'
 import { iconButton, iconHeading, renderIcon } from '../icons.ts'
-import { deleteAllEntries, getEntries } from '../storage.ts'
+import { deleteAllExerciseData, getEntries, getTestResults } from '../storage.ts'
 import type { Profile } from '../types.ts'
 
 export function renderExerciseDataCard(container: HTMLElement, profile: Profile): void {
@@ -17,11 +17,16 @@ export function renderExerciseDataCard(container: HTMLElement, profile: Profile)
 
   function update(): void {
     const count = getEntries(profile.id).length
-    open.disabled = count === 0
+    const tests = getTestResults(profile.id).length
+    open.disabled = count === 0 && tests === 0
+    const what = [
+      ...(count > 0 ? [count === 1 ? '1 exercise' : `${count} exercises`] : []),
+      ...(tests > 0 ? [tests === 1 ? '1 challenge result' : `${tests} challenge results`] : []),
+    ].join(' and ')
     hint.textContent =
-      count === 0
+      what === ''
         ? `${profile.name} has no recorded exercises.`
-        : `Removes the ${count === 1 ? '1 exercise' : `${count} exercises`} ${profile.name} has recorded, with their progress and personal bests. The profile and exercise plans are kept.`
+        : `Removes the ${what} ${profile.name} has recorded, with their progress and personal bests. The profile and exercise plans are kept.`
   }
 
   // --- The pop-up ---
@@ -56,7 +61,7 @@ export function renderExerciseDataCard(container: HTMLElement, profile: Profile)
   })
   yes.addEventListener('click', () => {
     try {
-      deleteAllEntries(profile.id)
+      deleteAllExerciseData(profile.id)
     } catch {
       error.textContent = "Couldn't delete the data. Please try again."
       return

@@ -3,9 +3,10 @@
 // network are checked, and anything that doesn't look right is skipped rather
 // than trusted.
 
+import { isTestId, isTestValue } from './fitness-tests.ts'
 import { isValidPhoto } from './photo.ts'
 import type { SyncTable } from './storage.ts'
-import { EXERCISE_TYPES, parseSetDetails, parseSetReps, type BodyweightEntry, type WeightsEntry, type Entry, type Exercise, type Profile, type Template } from './types.ts'
+import { EXERCISE_TYPES, parseSetDetails, parseSetReps, type BodyweightEntry, type WeightsEntry, type Entry, type Exercise, type Profile, type Template, type TestResult } from './types.ts'
 
 export type RemoteRow = Record<string, unknown>
 
@@ -38,6 +39,10 @@ export function toRemote(table: SyncTable, row: unknown): RemoteRow {
     case 'templates': {
       const t = row as Template
       return { id: t.id, profile_id: t.profileId, name: t.name, exercise_ids: t.exerciseIds, deleted_at: null }
+    }
+    case 'test_results': {
+      const r = row as TestResult
+      return { id: r.id, profile_id: r.profileId, test: r.test, date: r.date, value: r.value, deleted_at: null }
     }
     case 'entries': {
       const e = row as Entry
@@ -87,6 +92,12 @@ export function fromRemote(table: SyncTable, r: RemoteRow): { id: string } | nul
       if (!r.exercise_ids.every((x) => typeof x === 'string')) return null
       const t: Template = { id, profileId: r.profile_id, name: r.name, exerciseIds: r.exercise_ids as string[] }
       return t
+    }
+    case 'test_results': {
+      if (!isText(r.profile_id, 100) || !isTestId(r.test) || !isTestValue(r.value)) return null
+      if (typeof r.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(r.date)) return null
+      const result: TestResult = { id, profileId: r.profile_id, test: r.test, date: r.date, value: r.value }
+      return result
     }
     case 'entries': {
       if (!isText(r.profile_id, 100) || !isText(r.exercise_id, 100)) return null

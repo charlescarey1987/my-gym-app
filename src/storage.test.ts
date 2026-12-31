@@ -5,8 +5,9 @@ import {
   addExercise,
   addProfile,
   addTemplate,
+  addTestResult,
   clearDrafts,
-  deleteAllEntries,
+  deleteAllExerciseData,
   deleteEntry,
   deleteExercise,
   deleteProfile,
@@ -20,6 +21,7 @@ import {
   getProfiles,
   getRestSeconds,
   getTemplates,
+  getTestResults,
   getUnfinishedTemplate,
   renameExercise,
   replaceAllData,
@@ -449,7 +451,7 @@ describe('entries', () => {
     expect(getEntries(sam.id).map((e) => e.id)).toEqual([keep.id])
   })
 
-  it('deleteAllEntries removes only that profile\'s workouts, and queues them to be deleted online', () => {
+  it('deleteAllExerciseData removes only that profile\'s workouts, and queues them to be deleted online', () => {
     const sam = addProfile('Sam', '#4f8cff')
     const alex = addProfile('Alex', '#ff6b6b')
     const squat = getExercises().find((e) => e.name === 'Squat')!
@@ -458,8 +460,14 @@ describe('entries', () => {
     const plan = addTemplate(sam.id, 'Legs', [squat.id])
     const exercises = getExercises()
 
-    deleteAllEntries(sam.id)
+    const result = addTestResult(sam.id, 'grip', '2026-12-01', 50)
+    const alexResult = addTestResult(alex.id, 'grip', '2026-12-01', 40)
 
+    deleteAllExerciseData(sam.id)
+
+    expect(getTestResults(sam.id)).toEqual([])
+    expect(getTestResults(alex.id)).toEqual([alexResult])
+    expect(getPendingChanges()).toContainEqual(expect.objectContaining({ table: 'test_results', id: result.id, op: 'delete' }))
     expect(getEntries(sam.id)).toEqual([])
     expect(getEntries(alex.id)).toEqual([keep])
     expect(getProfiles()).toEqual([sam, alex])
@@ -604,5 +612,35 @@ describe('unsaved template workouts', () => {
     expect(getDraft('p1', 't1')).toBeNull()
     data.set('gym.workoutDrafts', '{oops')
     expect(getDraft('p1', 't1')).toBeNull()
+  })
+})
+
+describe('physical test results', () => {
+  it('are kept per profile, newest first, go with a deleted profile and survive a backup', () => {
+    const sam = addProfile('Sam', '#4f8cff')
+    const alex = addProfile('Alex', '#ff6b6b')
+    const old = addTestResult(sam.id, 'grip', '2026-12-01', 48.5)
+    const first = addTestResult(sam.id, 'situps-2min', '2026-12-31', 40)
+    const second = addTestResult(sam.id, 'situps-2min', '2026-12-31', 45)
+    const other = addTestResult(alex.id, 'grip', '2026-12-31', 40)
+    expect(getTestResults(sam.id)).toEqual([second, first, old])
+
+    const backup = parseBackup(JSON.stringify(getAllData()))
+    if (typeof backup === 'string') throw new Error(backup)
+    deleteProfile(sam.id)
+    expect(getTestResults(sam.id)).toEqual([])
+    expect(getTestResults(alex.id)).toEqual([other])
+    replaceAllData(backup)
+    expect(getTestResults(sam.id)).toEqual([second, first, old])
+  })
+
+  it('an older backup without them is fine, a damaged one is refused', () => {
+    const sam = addProfile('Sam', '#4f8cff')
+    addTestResult(sam.id, 'grip', '2026-12-01', 48.5)
+    const { testResults, ...older } = getAllData()
+    expect(parseBackup(JSON.stringify(older))).toMatchObject({ testResults: [] })
+    for (const bad of [{ test: 'juggling' }, { value: -1 }, { date: '2026-13-01' }, { profileId: 'nobody' }]) {
+      expect(typeof parseBackup(JSON.stringify({ ...older, testResults: [{ ...testResults[0], ...bad }] }))).toBe('string')
+    }
   })
 })

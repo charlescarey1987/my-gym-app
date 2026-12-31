@@ -4,12 +4,15 @@ import {
   addEntry,
   addExercise,
   addProfile,
+  addTestResult,
   deleteExercise,
   deleteProfile,
+  deleteTestResult,
   getEntries,
   getExercises,
   getPendingChanges,
   getProfiles,
+  getTestResults,
   replaceAllData,
   getAllData,
   renameExercise,
@@ -36,6 +39,7 @@ class FakeRemote implements RemoteStore {
     exercises: new Map(),
     entries: new Map(),
     templates: new Map(),
+    test_results: new Map(),
   }
   user: string | null = 'household-1'
   failNext = false
@@ -277,5 +281,40 @@ describe('sync engine', () => {
     other.user = 'household-2'
     await engineFor(other).engine.syncNow()
     expect(getProfiles()).toEqual([])
+  })
+})
+
+describe('physical test results', () => {
+  it('sync to another device, and so does deleting one', async () => {
+    const remote = new FakeRemote()
+    const phone = data
+    const sam = addProfile('Sam', '#4f8cff')
+    const run = addTestResult(sam.id, 'run-1.5mile', '2026-12-31', 645)
+    const grip = addTestResult(sam.id, 'grip', '2026-12-31', 48.5)
+    await engineFor(remote).engine.syncNow()
+
+    const laptop = new Map<string, string>()
+    useDevice(laptop)
+    await engineFor(remote).engine.syncNow()
+    expect(getTestResults(sam.id)).toEqual(expect.arrayContaining([run, grip]))
+    deleteTestResult(run.id)
+    await engineFor(remote).engine.syncNow()
+
+    useDevice(phone)
+    await engineFor(remote).engine.syncNow()
+    expect(getTestResults(sam.id)).toEqual([grip])
+  })
+
+  it('a device updated late still gets results saved before its last sync', async () => {
+    const remote = new FakeRemote()
+    const sam = addProfile('Sam', '#4f8cff')
+    await engineFor(remote).engine.syncNow()
+    // Another device saves a result, and then this one syncs with the old version
+    // of the app, which moves its place in the queue past that result.
+    await remote.upsert('test_results', [toRemote('test_results', { id: 'r1', profileId: sam.id, test: 'grip', date: '2026-12-31', value: 50 })])
+    data.delete('gym.syncedTables') // the old version didn't keep this
+    data.set('gym.syncCursor', '2026-12-21T12:00:59.000000+00:00')
+    await engineFor(remote).engine.syncNow()
+    expect(getTestResults(sam.id).map((r) => r.id)).toEqual(['r1'])
   })
 })

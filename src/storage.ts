@@ -3,7 +3,7 @@
 // inside of these functions for an online database without touching any screens.
 
 import { isValidPhoto } from './photo.ts'
-import type { BackupData, Entry, Exercise, ExerciseType, Profile, Template } from './types.ts'
+import type { BackupData, Entry, Exercise, ExerciseType, FitnessTestId, Profile, Template, TestResult } from './types.ts'
 import type { Units } from './units.ts'
 
 const KEYS = {
@@ -14,11 +14,13 @@ const KEYS = {
   lastProfile: 'gym.lastProfileId',
   restSeconds: 'gym.restSeconds',
   templates: 'gym.templates',
+  testResults: 'gym.testResults',
   drafts: 'gym.workoutDrafts',
   seededStarters: 'gym.seededStarters',
   // Online sync bookkeeping (see the "Online sync" section below).
   outbox: 'gym.outbox',
   syncCursor: 'gym.syncCursor',
+  syncedTables: 'gym.syncedTables',
   syncUser: 'gym.syncUser',
   access: 'gym.access',
 } as const
@@ -38,20 +40,22 @@ function load<T>(key: string): T[] {
   }
 }
 
-// The four lists that are copied to the online database, by their storage key.
-export type SyncTable = 'profiles' | 'exercises' | 'entries' | 'templates'
-export const SYNC_TABLES: SyncTable[] = ['profiles', 'exercises', 'entries', 'templates']
+// The lists that are copied to the online database, by their storage key.
+export type SyncTable = 'profiles' | 'exercises' | 'entries' | 'templates' | 'test_results'
+export const SYNC_TABLES: SyncTable[] = ['profiles', 'exercises', 'entries', 'templates', 'test_results']
 const TABLE_OF_KEY: Record<string, SyncTable> = {
   [KEYS.profiles]: 'profiles',
   [KEYS.exercises]: 'exercises',
   [KEYS.entries]: 'entries',
   [KEYS.templates]: 'templates',
+  [KEYS.testResults]: 'test_results',
 }
 const KEY_OF_TABLE: Record<SyncTable, string> = {
   profiles: KEYS.profiles,
   exercises: KEYS.exercises,
   entries: KEYS.entries,
   templates: KEYS.templates,
+  test_results: KEYS.testResults,
 }
 
 // Saves a list WITHOUT noting it for upload. Used for changes that came FROM
@@ -60,7 +64,7 @@ function saveQuiet<T>(key: string, items: T[]): void {
   localStorage.setItem(key, JSON.stringify(items))
 }
 
-// Saves a list. For the four synced lists, every row that was added, changed or
+// Saves a list. For the synced lists, every row that was added, changed or
 // removed compared with what was saved before is noted in the outbox, so every
 // function below (add, edit, delete, cascades, restore) is synced automatically.
 function save<T>(key: string, items: T[]): void {
@@ -195,6 +199,7 @@ export function getAllData(): BackupData {
     exercises: getExercises(),
     entries: load<Entry>(KEYS.entries),
     templates: load<Template>(KEYS.templates),
+    testResults: load<TestResult>(KEYS.testResults),
   }
 }
 
@@ -202,13 +207,14 @@ export function getAllData(): BackupData {
 // If saving fails part-way (e.g. the browser is out of space), the old data is
 // put back so you never end up with half a backup.
 export function replaceAllData(data: BackupData): void {
-  const keys = [KEYS.profiles, KEYS.exercises, KEYS.entries, KEYS.templates, KEYS.outbox]
+  const keys = [KEYS.profiles, KEYS.exercises, KEYS.entries, KEYS.templates, KEYS.testResults, KEYS.outbox]
   const previous = keys.map((key) => localStorage.getItem(key))
   try {
     save(KEYS.profiles, data.profiles)
     save(KEYS.exercises, data.exercises)
     save(KEYS.entries, data.entries)
     save(KEYS.templates, data.templates)
+    save(KEYS.testResults, data.testResults)
   } catch (error) {
     // Put each one back on its own: if one can't be restored, the others still are.
     keys.forEach((key, i) => {
@@ -267,7 +273,7 @@ export function updateProfile(
   )
 }
 
-// Deleting a profile also deletes all of their workout entries.
+// Deleting a profile also deletes all of their workouts, plans and challenge results.
 export function deleteProfile(profileId: string): void {
   save(
     KEYS.profiles,
@@ -281,6 +287,7 @@ export function deleteProfile(profileId: string): void {
     KEYS.templates,
     load<Template>(KEYS.templates).filter((t) => t.profileId !== profileId),
   )
+  deleteTestResults(profileId)
   if (getActiveProfileId() === profileId) setActiveProfileId(null)
 }
 
@@ -455,12 +462,43 @@ export function deleteEntry(entryId: string): void {
   )
 }
 
-// Deletes everything a profile has logged. The profile, its exercise plans and the
+// Deletes everything a profile has logged, physical challenges included. The profile, its exercise plans and the
 // list of exercises stay.
-export function deleteAllEntries(profileId: string): void {
+export function deleteAllExerciseData(profileId: string): void {
   save(
     KEYS.entries,
     load<Entry>(KEYS.entries).filter((e) => e.profileId !== profileId),
+  )
+  deleteTestResults(profileId)
+}
+
+// --- Challenge results ---
+
+export function addTestResult(profileId: string, test: FitnessTestId, date: string, value: number): TestResult {
+  const result: TestResult = { id: newId(), profileId, test, date, value }
+  save(KEYS.testResults, [...load<TestResult>(KEYS.testResults), result])
+  return result
+}
+
+// All of one profile's results, newest first (like getEntries).
+export function getTestResults(profileId: string): TestResult[] {
+  return load<TestResult>(KEYS.testResults)
+    .filter((r) => r.profileId === profileId)
+    .reverse()
+    .sort((a, b) => b.date.localeCompare(a.date))
+}
+
+export function deleteTestResult(resultId: string): void {
+  save(
+    KEYS.testResults,
+    load<TestResult>(KEYS.testResults).filter((r) => r.id !== resultId),
+  )
+}
+
+function deleteTestResults(profileId: string): void {
+  save(
+    KEYS.testResults,
+    load<TestResult>(KEYS.testResults).filter((r) => r.profileId !== profileId),
   )
 }
 
@@ -602,6 +640,7 @@ export function hasLocalData(): boolean {
     load(KEYS.profiles).length > 0 ||
     load(KEYS.entries).length > 0 ||
     load(KEYS.templates).length > 0 ||
+    load(KEYS.testResults).length > 0 ||
     load<Exercise>(KEYS.exercises).some((e) => e.isCustom)
   )
 }
@@ -614,8 +653,10 @@ export function wipeLocalData(): void {
     KEYS.exercises,
     KEYS.entries,
     KEYS.templates,
+    KEYS.testResults,
     KEYS.outbox,
     KEYS.syncCursor,
+    KEYS.syncedTables,
     KEYS.activeProfile,
     KEYS.lastProfile,
     KEYS.drafts,
@@ -629,6 +670,16 @@ export function getSyncCursor(): string | null {
 }
 export function setSyncCursor(cursor: string): void {
   localStorage.setItem(KEYS.syncCursor, cursor)
+}
+// The lists this device has already downloaded in full. A list added in a later
+// version isn't here yet, so it is downloaded from the start: other devices may have
+// saved rows in it before this one was updated.
+export function getSyncedTables(): string[] {
+  const saved = load<string>(KEYS.syncedTables)
+  return saved.length > 0 ? saved : ['profiles', 'exercises', 'entries', 'templates'] // the first version's lists
+}
+export function setSyncedTables(tables: SyncTable[]): void {
+  saveQuiet(KEYS.syncedTables, tables)
 }
 export function getSyncUser(): string | null {
   return localStorage.getItem(KEYS.syncUser)

@@ -12,8 +12,9 @@ import {
 } from 'chart.js'
 import { countUp, reducedMotion } from '../animate.ts'
 import { el } from '../dom.ts'
+import { FITNESS_TESTS, formatTest, lowerIsBetter, testsByDay, type FitnessTest, type TestKind } from '../fitness-tests.ts'
 import { formatDate } from '../format.ts'
-import { iconButton, iconHeading, renderIcon, renderTypeBadge, type IconName } from '../icons.ts'
+import { iconButton, iconHeading, renderIcon, renderTestBadge, renderTypeBadge, type IconName } from '../icons.ts'
 import { navigate } from '../router.ts'
 import {
   bestEntryIds,
@@ -31,8 +32,8 @@ import {
   volumeByDay,
   type DayPoint,
 } from '../stats.ts'
-import { getEntries, getExercises } from '../storage.ts'
-import { EXERCISE_TYPES, type Entry, type ExerciseType, type Profile } from '../types.ts'
+import { getEntries, getExercises, getTestResults } from '../storage.ts'
+import { EXERCISE_TYPES, type Entry, type ExerciseType, type Profile, type TestResult } from '../types.ts'
 import {
   formatDistance,
   formatPaceWithUnit,
@@ -51,13 +52,23 @@ Chart.register(LinearScale, LineController, LineElement, PointElement, Tooltip)
 // Each kind of exercise keeps its own colour, as on its icon, and your best is gold
 // (and a diamond, so it doesn't rely on colour). These match style.css.
 const TYPE_COLOURS: Record<ExerciseType, string> = { cardio: '#b79cff', weights: '#22d3ee', bodyweight: '#4ade80' }
+const TEST_COLOURS: Record<TestKind, string> = { reps: '#4ade80', time: '#b79cff', longtime: '#b79cff', hold: '#4ade80', grip: '#22d3ee', jump: '#ff9f43' }
 const BEST_COLOUR = '#fbc02d'
 const CARD_COLOUR = '#1a2138'
 Chart.defaults.color = '#b7c0d6'
 Chart.defaults.borderColor = '#2b3553'
 
-// The chart currently on screen. We destroy it before drawing a new one.
-let chart: Chart | null = null
+// The charts currently on screen, by the box each is in. One is destroyed before its
+// box is used again, or when it leaves the page.
+const charts = new Map<HTMLElement, Chart>()
+
+function clearCharts(within?: HTMLElement): void {
+  for (const [box, chart] of charts) {
+    if (within && !within.contains(box)) continue
+    chart.destroy()
+    charts.delete(box)
+  }
+}
 
 function shortDate(isoDate: string): string {
   const [year, month, day] = isoDate.split('-').map(Number)
@@ -83,12 +94,14 @@ interface Metric {
   unit: string // shown in tooltips
   points: DayPoint[]
   format?: (value: number) => string // how to write a value, if not as a plain number
-  lowerIsBetter?: boolean // pace
+  tick?: (value: number) => string // a shorter way to write it beside the chart
+  whole?: boolean // only whole numbers beside the chart
+  lowerIsBetter?: boolean // pace, or the time of a run
 }
 
 // A value of this metric in words, e.g. "82.5 kg".
 function show(metric: Metric, value: number): string {
-  return `${metric.format ? metric.format(value) : round2(value).toLocaleString()} ${metric.unit}`
+  return `${metric.format ? metric.format(value) : round2(value).toLocaleString()} ${metric.unit}`.trim()
 }
 
 // The best day; the first one, if several are equal.
@@ -96,17 +109,19 @@ function bestPoint({ points, lowerIsBetter }: Metric): DayPoint {
   return points.reduce((best, p) => ((lowerIsBetter ? p.value < best.value : p.value > best.value) ? p : best))
 }
 
-function drawChart(box: HTMLElement, metric: Metric, colour: string): void {
+// `where` says where the same numbers can be read, for people who can't see the chart.
+function drawChart(box: HTMLElement, metric: Metric, colour: string, where = 'in the workouts below'): void {
+  clearCharts(box)
   const canvas = el('canvas')
   canvas.setAttribute('role', 'img')
-  canvas.setAttribute('aria-label', `${metric.title} chart. The numbers are in the workouts below.`)
+  canvas.setAttribute('aria-label', `${metric.title} chart. The numbers are ${where}.`)
   box.replaceChildren(canvas)
 
   const { points } = metric
   const best = points.indexOf(bestPoint(metric))
   const only = <T,>(special: T, usual: T): T[] => points.map((_, i) => (i === best ? special : usual))
 
-  chart = new Chart(canvas, {
+  const chart = new Chart(canvas, {
     type: 'line',
     data: {
       datasets: [
@@ -149,11 +164,12 @@ function drawChart(box: HTMLElement, metric: Metric, colour: string): void {
           grid: { display: false },
           ticks: { precision: 0, maxTicksLimit: 5, maxRotation: 0, includeBounds: true, callback: (value) => shortDate(isoOf(Number(value))) },
         },
-        y: { beginAtZero: false, grace: '8%', ticks: { maxTicksLimit: 5, callback: (value) => (metric.format ? metric.format(Number(value)) : Number(value).toLocaleString()) } },
+        y: { beginAtZero: false, grace: '8%', ticks: { maxTicksLimit: 5, ...(metric.whole ? { precision: 0 } : {}), callback: (value) => (metric.tick ?? metric.format ?? ((n: number) => n.toLocaleString()))(Number(value)) } },
       },
       layout: { padding: { top: 8, right: 12 } }, // room for a best at the very edge
     },
   })
+  charts.set(box, chart)
 }
 
 // How far you have come since the first time, e.g. "Up 5 kg since 3 Nov".
@@ -164,6 +180,15 @@ function describeTrend(metric: Metric): { text: string; better: boolean } {
   if (show(metric, Math.abs(change)) === show(metric, 0)) return { text: `Level with your first time (${shortDate(points[0].date)})`, better: false }
   const words = metric.lowerIsBetter ? ['Slower by', 'Faster by'] : ['Up', 'Down']
   return { text: `${words[change > 0 ? 0 : 1]} ${show(metric, Math.abs(change))} ${since}`, better: change > 0 !== Boolean(metric.lowerIsBetter) }
+}
+
+// Fills in the line about how far you have come, and the one about your best.
+function describe(metric: Metric, trend: HTMLElement, key: HTMLElement): void {
+  const { text, better } = describeTrend(metric)
+  trend.replaceChildren(...(better ? [renderIcon('chart', 'icon')] : []), el('span', undefined, text))
+  trend.classList.toggle('better', better)
+  const best = bestPoint(metric)
+  key.replaceChildren(el('span', 'best-mark'), el('span', undefined, `Best: ${show(metric, best.value)} on ${formatDate(best.date)}`))
 }
 
 // A card with one chart. With several metrics, buttons choose which one to show.
@@ -183,17 +208,12 @@ function renderChartCard(container: HTMLElement, metrics: Metric[], colour: stri
   toggle.append(...buttons)
 
   function showMetric(metric: Metric): void {
-    chart?.destroy()
     title.textContent = metric.title
     buttons.forEach((button, i) => {
       button.classList.toggle('selected', metrics[i] === metric)
       button.setAttribute('aria-pressed', String(metrics[i] === metric))
     })
-    const { text, better } = describeTrend(metric)
-    trend.replaceChildren(...(better ? [renderIcon('chart', 'icon')] : []), el('span', undefined, text))
-    trend.classList.toggle('better', better)
-    const best = bestPoint(metric)
-    key.replaceChildren(el('span', 'best-mark'), el('span', undefined, `Best: ${show(metric, best.value)} on ${formatDate(best.date)}`))
+    describe(metric, trend, key)
     drawChart(box, metric, colour)
   }
 
@@ -289,8 +309,7 @@ const openWorkouts = new Set<string>()
 // when you have just opened the page, rather than it being redrawn.
 export function renderProgress(container: HTMLElement, profile: Profile, exerciseId: string | null, arrived: boolean): void {
   if (arrived) openWorkouts.clear()
-  chart?.destroy()
-  chart = null
+  clearCharts()
   container.replaceChildren()
   container.classList.add('progress-page')
   const redraw = (): void => {
@@ -299,7 +318,8 @@ export function renderProgress(container: HTMLElement, profile: Profile, exercis
   }
 
   const allEntries = getEntries(profile.id) // newest first
-  if (allEntries.length === 0) {
+  const tests = getTestResults(profile.id)
+  if (allEntries.length === 0 && tests.length === 0) {
     const welcome = el('section', 'card flush welcome')
     const icon = el('div', 'welcome-icon')
     icon.append(renderIcon('chart', 'icon'))
@@ -318,19 +338,21 @@ export function renderProgress(container: HTMLElement, profile: Profile, exercis
   const entries = own.length > 0 ? own : allEntries
 
   if (own.length > 0) drawExercise(container, nameOf(own[0].exerciseId), own, units)
-  else drawEverything(container, allEntries, nameOf, units)
+  else drawEverything(container, allEntries, tests, nameOf, units)
 
-  // --- The workouts themselves ---
-  const heading = iconHeading('calendar', 'Workouts')
-  heading.classList.add('section-title')
-  container.append(heading, el('p', 'hint days-hint', 'Tap to open a date and see what you did.'))
-  renderHistoryList(container, profile, entries, {
-    nameOf,
-    bests: bestEntryIds(entries),
-    open: openWorkouts,
-    onPick: own.length > 0 ? undefined : (id) => navigate('progress', id),
-    onChange: redraw,
-  })
+  // --- The workouts themselves (none if you have only done challenges) ---
+  if (entries.length > 0) {
+    const heading = iconHeading('calendar', 'Workouts')
+    heading.classList.add('section-title')
+    container.append(heading, el('p', 'hint days-hint', 'Tap to open a date and see what you did.'))
+    renderHistoryList(container, profile, entries, {
+      nameOf,
+      bests: bestEntryIds(entries),
+      open: openWorkouts,
+      onPick: own.length > 0 ? undefined : (id) => navigate('progress', id),
+      onChange: redraw,
+    })
+  }
 
   if (arrived) {
     if (exerciseId) window.scrollTo(0, 0) // the list you came from may have been scrolled down
@@ -338,13 +360,55 @@ export function renderProgress(container: HTMLElement, profile: Profile, exercis
   }
 }
 
+// How to plot one physical challenge, with the best result of each day.
+function testMetric({ name, kind }: FitnessTest, results: TestResult[], units: Units): Metric {
+  const points = testsByDay(kind, results)
+  const format = (value: number): string => formatTest(kind, value, units.weight)
+  const base = { label: name, title: name, unit: '', points }
+  if (kind === 'reps') return { ...base, unit: 'reps', whole: true }
+  if (kind === 'time' || kind === 'longtime' || kind === 'hold') return { ...base, format, whole: true, lowerIsBetter: lowerIsBetter(kind) }
+  if (kind === 'jump') return { ...base, format, tick: (cm) => `${round2(cm / 100)} m` }
+  return { ...base, unit: units.weight === 'lb' ? 'lbs' : 'kg', points: points.map((p) => ({ ...p, value: kgToUnit(p.value, units.weight) })) }
+}
+
+// Adds a graph for each physical challenge that has been done.
+function renderTestCharts(area: HTMLElement, tests: TestResult[], units: Units): void {
+  let position = 0
+  for (const test of FITNESS_TESTS) {
+    const own = tests.filter((r) => r.test === test.id)
+    if (own.length === 0) continue
+    const metric = testMetric(test, own, units)
+    const section = el('section', 'test-chart')
+    section.style.setProperty('--i', String(Math.min(position++, 8)))
+    const head = el('div', 'icon-row')
+    const text = el('div', 'icon-row-text')
+    const trend = el('p', 'trend')
+    text.append(el('h3', undefined, test.name), trend)
+    head.append(renderTestBadge(test.kind), text)
+    const key = el('p', 'chart-key')
+    describe(metric, trend, key)
+    section.append(head)
+    area.append(section)
+    if (metric.points.length > 1) {
+      const box = el('div', 'chart-box')
+      section.append(box, key)
+      drawChart(box, metric, TEST_COLOURS[test.kind], 'on the Challenge page')
+    } else {
+      // One day is only a dot, so wait until there is something to compare.
+      trend.textContent = 'Do this challenge on another day to see your graph.'
+      section.append(key)
+    }
+  }
+}
+
 // The kind of exercise chosen under "Your exercises", if any. Remembered so it is
 // still open when you come back from looking at one of them.
-let chosenType: ExerciseType | null = null
+let chosenType: ExerciseType | 'tests' | null = null
 
 // "Your exercises": choose Cardio, Weights or Body Weight, and the ones you have
-// logged slide open underneath. Choosing the same one again closes it.
-function renderExercisePicker(entries: Entry[], nameOf: (id: string) => string, units: Units): HTMLElement {
+// logged slide open underneath. "Challenges" shows a graph for each physical one.
+// Choosing the same one again closes it.
+function renderExercisePicker(container: HTMLElement, entries: Entry[], tests: TestResult[], nameOf: (id: string) => string, units: Units, onChoose: () => void): void {
   const byExercise = new Map<string, Entry[]>() // the latest one you did comes first
   for (const entry of entries) byExercise.set(entry.exerciseId, [...(byExercise.get(entry.exerciseId) ?? []), entry])
   const ofType = (type: ExerciseType): [string, Entry[]][] => [...byExercise].filter(([, own]) => own[0].type === type)
@@ -367,6 +431,15 @@ function renderExercisePicker(entries: Entry[], nameOf: (id: string) => string, 
     return button
   })
 
+  const testCount = new Set(tests.map((r) => r.test)).size
+  const testBar = el('button', 'type-choice tests')
+  testBar.type = 'button'
+  const testIcon = el('span', 'icon-badge jump')
+  testIcon.append(renderIcon('stopwatch', 'icon'))
+  testBar.append(testIcon, el('span', undefined, 'Challenges'), el('span', 'choice-count', testCount === 0 ? 'None yet' : `${testCount} done`))
+  testBar.addEventListener('click', () => choose(chosenType === 'tests' ? null : 'tests'))
+  choices.append(testBar)
+
   function renderRow([id, own]: [string, Entry[]], position: number): HTMLLIElement {
     const { stats, metrics } = describeExercise(own, units)
     const row = el('li', 'exercise-row')
@@ -384,6 +457,12 @@ function renderExercisePicker(entries: Entry[], nameOf: (id: string) => string, 
 
   function draw(): void {
     EXERCISE_TYPES.forEach(({ type }, i) => buttons[i].setAttribute('aria-pressed', String(type === chosenType)))
+    testBar.setAttribute('aria-pressed', String(chosenType === 'tests'))
+    clearCharts(area)
+    if (chosenType === 'tests') {
+      drawTests()
+      return
+    }
     const found = chosenType ? ofType(chosenType) : []
     hint.textContent = found.length > 0 ? 'Tap an exercise to see how you are improving.' : 'Choose what you want to look at.'
     if (!chosenType) area.replaceChildren()
@@ -395,11 +474,24 @@ function renderExercisePicker(entries: Entry[], nameOf: (id: string) => string, 
     }
   }
 
-  function choose(type: ExerciseType | null): void {
+  function drawTests(): void {
+    area.replaceChildren()
+    hint.textContent = testCount > 0 ? 'How your physical challenges are going.' : 'Choose what you want to look at.'
+    if (testCount > 0) return renderTestCharts(area, tests, units)
+    const go = iconButton('', 'stopwatch', 'Go to Challenge')
+    go.type = 'button'
+    go.addEventListener('click', () => navigate('stopwatch'))
+    const none = el('div', 'none-logged')
+    none.append(el('p', 'hint', 'No challenges completed yet.'), go)
+    area.append(none)
+  }
+
+  function choose(type: ExerciseType | 'tests' | null): void {
     const before = area.offsetHeight
     chosenType = type
     area.classList.add('revealing') // the rows slide in, but not when the page is only redrawn
     draw()
+    onChoose()
     if (reducedMotion()) return
     area.animate(
       [{ height: `${before}px`, overflow: 'hidden' }, { height: `${area.offsetHeight}px`, overflow: 'hidden' }],
@@ -407,28 +499,61 @@ function renderExercisePicker(entries: Entry[], nameOf: (id: string) => string, 
     )
   }
 
-  draw()
   card.append(iconHeading('trophy', 'Your exercises'), hint, choices, area)
-  return card
+  container.append(card)
+  draw() // once it is on the page, as the charts need to know their size
 }
 
-// Everything: totals, your exercises, and the weight lifted per day.
-function drawEverything(container: HTMLElement, entries: Entry[], nameOf: (id: string) => string, units: Units): void {
+// Everything: totals, your exercises, and a graph of the weight lifted per day. While
+// Cardio is chosen, the total and the graph are of the distance travelled instead, and
+// while Body Weight is chosen, of the reps done. For Challenges
+// it is how many have been done, with no graph underneath as each one has its own.
+function drawEverything(container: HTMLElement, entries: Entry[], tests: TestResult[], nameOf: (id: string) => string, units: Units): void {
   container.append(el('h1', undefined, 'Progress'))
 
   const lifted = volumeByDay(onlyWeights(entries)).map((p) => ({ ...p, value: kgToUnit(p.value, units.weight) }))
   const days = daysTrained(entries)
   const tiles = el('div', 'stats')
-  tiles.append(statTile('calendar', days === 1 ? 'day trained' : 'days trained', days.toLocaleString(), true))
+  const daysTile = statTile('calendar', days === 1 ? 'day trained' : 'days trained', days.toLocaleString(), true)
   const total = Math.round(lifted.reduce((sum, p) => sum + p.value, 0))
-  if (total > 0) tiles.append(statTile('dumbbell', `${units.weight} lifted in total`, total.toLocaleString(), true))
+  const liftedTile = total > 0 ? statTile('dumbbell', `${units.weight} lifted in total`, total.toLocaleString(), true) : null
   container.append(tiles)
 
-  container.append(renderExercisePicker(entries, nameOf, units))
+  const travelled = distanceByDay(onlyCardio(entries)).map((p) => ({ ...p, value: kmToUnit(p.value, units.distance) }))
+  const distance = round2(travelled.reduce((sum, p) => sum + p.value, 0))
+  const distanceTile = statTile('pulse', 'total distance travelled', `${distance.toLocaleString()} ${units.distance}`)
+  const daily = repsByDay(onlyBodyweight(entries))
+  const reps = daily.reduce((sum, p) => sum + p.value, 0)
+  const repsTile = statTile('body', 'total reps done', reps.toLocaleString())
 
-  if (lifted.length > 1) {
-    renderChartCard(container, [{ label: 'Weight', title: 'Weight lifted per day', unit: units.weight, points: lifted }], TYPE_COLOURS.weights, false)
+  const testsTile = statTile('stopwatch', tests.length === 1 ? 'challenge completed' : 'challenges completed', tests.length.toLocaleString())
+
+  // What to show for each choice: the total beside the days trained, and the graph.
+  const views: Record<ExerciseType | 'tests', { tile: HTMLElement | null; metric?: Metric }> = {
+    cardio: { tile: distanceTile, metric: { label: 'Distance', title: 'Total distance travelled per day', unit: units.distance, points: travelled } },
+    weights: { tile: liftedTile, metric: { label: 'Weight', title: 'Weight lifted per day', unit: units.weight, points: lifted } },
+    bodyweight: { tile: repsTile, metric: { label: 'Reps', title: 'Total reps done per day', unit: 'reps', whole: true, points: daily } },
+    tests: { tile: testsTile },
   }
+  const overview = el('div', 'overview-chart')
+  let showing: keyof typeof views | null = null
+  function drawOverview(): void {
+    const wanted = chosenType ?? 'weights'
+    if (wanted === showing) return
+    const changed = showing !== null
+    showing = wanted
+    const { tile, metric } = views[wanted]
+    tiles.replaceChildren(daysTile, ...(tile ? [tile] : []))
+    clearCharts(overview)
+    overview.replaceChildren()
+    // One day is only a dot, so wait until there is something to compare.
+    if (wanted !== 'tests' && metric && metric.points.length > 1) renderChartCard(overview, [metric], TYPE_COLOURS[wanted], false)
+    if (changed && !reducedMotion()) for (const part of [tile, overview]) part?.animate([{ opacity: 0 }, { opacity: 1 }], 350)
+  }
+
+  renderExercisePicker(container, entries, tests, nameOf, units, drawOverview)
+  container.append(overview)
+  drawOverview()
 }
 
 // One exercise: its best results and its chart.

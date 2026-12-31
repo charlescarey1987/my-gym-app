@@ -10,11 +10,13 @@ import {
   getLocalRows,
   getPendingChanges,
   getSyncCursor,
+  getSyncedTables,
   getSyncUser,
   hasLocalData,
   queueUpserts,
   reconcileStarters,
   setSyncCursor,
+  setSyncedTables,
   setSyncUser,
   SYNC_TABLES,
   wipeLocalData,
@@ -86,7 +88,8 @@ export function createSyncEngine(
     const initial = cursor === null
 
     const pulled = {} as Record<SyncTable, RemoteRow[]>
-    for (const table of SYNC_TABLES) pulled[table] = await remote.pull(table, initial ? null : cursor)
+    const known = getSyncedTables()
+    for (const table of SYNC_TABLES) pulled[table] = await remote.pull(table, initial || !known.includes(table) ? null : cursor)
 
     if (initial) {
       const remoteHasData = SYNC_TABLES.some((t) => pulled[t].some((r) => !r.deleted_at && !isStarter(t, r)))
@@ -140,6 +143,7 @@ export function createSyncEngine(
       }
     }
     setSyncCursor(newest)
+    setSyncedTables(SYNC_TABLES)
 
     await push()
     lastSyncedAt = Date.now()
